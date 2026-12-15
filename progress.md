@@ -105,3 +105,13 @@
 - 收回前用当天日序号做向前滚动。需要落账时把日序号和已花写成滚动后的值。事件的 `spent_after` 用滚动后的已花，不加上收回金额。跨日测试断言事件日序号是新的一天、`spent_after` 是 0、存储里的 `spent` 也是 0。
 - 演示改写 `testnet/live-run.json`。服务端拒绝以 day16、day18、day19 结果文件作为写入路径。账户不同就丢掉文件里的支付列表。
 - 按钮是否可点改由已入账的场景决定：S1 可点，S2 要有已入账的 S1，S3 要有已入账的 S2。请求未结束时全部禁用。
+
+### 彩排
+
+- 按 README，从干净目录执行 `npm install` 和 `npm run demo`。新的费用账户由脚本生成，工作区里的 `.env` 没有改。
+- 新合约：代币 `CAIC43SJOA7NPONS4OXPBVTFVGUOI5ZTCYS723ZCTKNLBFYQBNCP6EN5`，策略 `CBLU4UTJJNESMYM5U3CUXDTDAJYXSCNTODGHKFDZP3ENKLFHDPUIRXMY`，账户 `CAF4OHDSYQZF7CC4KJXRXTISPUIKR2VY66ZJCYPPMJSF6HDKH4JD2VUU`。部署交易 `b4780e1351305ae4b5eeb9c32e8392331a40198cf5c183e4aee48180df8b84c3`。
+- 页面打开时已花 0、序号 0。S2 和 S3 一开始是禁用的。点 S1 时三个按钮都禁用。S1 入账后才放开 S2，S3 仍禁用。S2 入账后才放开 S3。
+- S1 `d3de76d69b52518f190f76d5ac452fd1befd4f66f87ba0e130724be16d86ef84`（decision 1，reason 0）。S2 `5b5a4120219e847e27152850efe7d5a151c399708e04a36be4cbc41f43558bcc`（decision 2，reason 5）。S3 `9e43c09f4c14784b49c1847a8fe0128f23a1798f167ddd8f8a28d4ad57656157`（decision 2，reason 4）。
+- 浏览器重算通过，序号 3，链头 `7d6af2c1f5d00b61ee60a62a8be937b47f4b945b3a9384c6ed385ac338b15e64`。`npm run recompute testnet/rehearsal-page.json` 得到同一个链头。
+- `npm run recompute testnet/day19-page.json` 也通过。那套账户后来还有空白名单的第 4 条，所以命令打印的链头是 `8d53f95d0802587b8412f3d9a7134a76ea332a3957968d22a36e2ed808726ae8`，不是三笔之后的 `23fddaf4…`。README 按这个结果写明。
+- gitleaks 对仓库历史扫描，没有发现泄漏。公开的合约地址和交易哈希在 `.gitleaks.toml` 里允许通过。`.env` 不在允许名单里。

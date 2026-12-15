@@ -46,7 +46,15 @@ async function main() {
     env.TOKEN_CONTRACT_ID = record.token || env.TOKEN_CONTRACT_ID;
     env.POLICY_CONTRACT_ID = record.policy || env.POLICY_CONTRACT_ID;
     env.ACCOUNT_CONTRACT_ID = record.account || env.ACCOUNT_CONTRACT_ID;
-    hinted = record.transactions?.deployAccount || record.transactions?.s1Allow || "";
+    const s1 = Array.isArray(record.payments)
+      ? record.payments.find((row) => row && row.scene === "s1")
+      : null;
+    hinted =
+      record.transactions?.deployAccount ||
+      record.deployAccount ||
+      record.transactions?.s1Allow ||
+      s1?.hash ||
+      "";
   }
   const guard = SpendGuard.fromEnv(env);
   const start = await startLedger(guard, hinted);

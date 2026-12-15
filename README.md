@@ -50,7 +50,7 @@ npm run demo
 
 这条命令会检查 Node 与 CLI 版本。`STELLAR_NETWORK` 或 RPC 只要不是测试网（包括只写在 `.env` 里的值），命令会拒绝启动，不会部署。它在本地生成 gitignore 的 `.env`（不打印密钥），用 Friendbot 给费用账户打测试网 XLM，编译并部署演示代币、策略合约和智能账户，铸造代币，把商户 A 加入白名单，然后打开 `http://localhost:5173`。
 
-页面上能看到当日预算、白名单、三个按钮、交易哈希、账户和商户余额，以及浏览器自己算出的重算结果。三个按钮才提交 S1、S2、S3。脚本不会提前把这三笔付掉。签名仍在 `client/spendguard.mjs`，用的是模拟给出的 ADDRESS_V2 载荷。浏览器拿不到密钥。单独复核已部署账户可以运行 `npm run recompute`。已经部署过、只想重新打开页面时，用 `npm run demo -- --page`。
+页面上能看到当日预算、白名单、三个按钮、交易哈希、账户和商户余额，以及浏览器自己算出的重算结果。三个按钮按 S1、S2、S3 的顺序点：上一笔入账之前，下一笔不能点。脚本不会提前把这三笔付掉。当场记录写在 gitignore 的 `testnet/live-run.json`，不会改写已经提交的 `testnet/day16-results.json`、`testnet/day18-results.json` 或 `testnet/day19-page.json`。签名仍在 `client/spendguard.mjs`，用的是模拟给出的 ADDRESS_V2 载荷。浏览器拿不到密钥。单独复核已部署账户可以运行 `npm run recompute`。已经部署过、只想重新打开页面时，用 `npm run demo -- --page`。
 
 **x402 / MPP 这一轮跳过。** 没有探测 facilitator，没有发起 MPP charge，也没有用测试网 USDC 付过款。页面底部写了同一句话。不要把跳过读成已经完成。
 
@@ -76,31 +76,39 @@ npm run demo
 
 ### 测试网合约与交易
 
-下面这套是演示页面打开后，用三个按钮提交的账户。页面打开时已花金额是 0，链序号是 0。三笔都成功入账。浏览器对事件 XDR 做 SHA-256，重算到的链头与 `audit_head` 一致。RPC 为 `https://soroban-testnet.stellar.org`。原始记录在 `testnet/day19-page.json`。
+下面这套是审查修复之后，按 README 从干净目录重新部署、再用页面按 S1、S2、S3 顺序点出来的账户。页面打开时已花金额是 0，链序号是 0。三笔都成功入账。浏览器对事件 XDR 做 SHA-256，重算到的链头与 `audit_head` 一致。RPC 为 `https://soroban-testnet.stellar.org`。原始记录在 `testnet/rehearsal-page.json`。账本时间是 **2026-12-15 UTC**（S1 在账本 6257677）。
 
 | 项目 | 测试网标识 |
 | --- | --- |
-| 演示代币 | `CCGORJI3CGKTK6JYHLANKBZP5TEL7V44UF47IURLR733YH7N3XN6OA6R` |
-| 策略合约 | `CBDHXOJQJUGZDZR77P5LUMO3ZWRNMAWBGM2LPPMCEE7SXPWFGQOJP34G` |
-| 智能账户 | `CB65JYJJAF5VZ35CK7CKZM5R4ZVUCU5TFFC7YNSODLYPXDV65633JPGO` |
-| 部署交易 | `90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14` |
-| S1 限额内 0.4，Allow | `1db40da6adec253036e98666540ee7c9bc18cafb279102d694cf5f25d34c25fc` |
-| S2 超预算 0.7，Deny reason 5 | `bbe81c734ab7a6fe96f1992ee2e324faf65418f8748a3d76fd157533b4184e47` |
-| S3 非白名单 0.1，Deny reason 4 | `1473ba14d144da8062ba1df686085bcf303b465ba34d8946bdc9d7f680c4e5e8` |
+| 演示代币 | `CAIC43SJOA7NPONS4OXPBVTFVGUOI5ZTCYS723ZCTKNLBFYQBNCP6EN5` |
+| 策略合约 | `CBLU4UTJJNESMYM5U3CUXDTDAJYXSCNTODGHKFDZP3ENKLFHDPUIRXMY` |
+| 智能账户 | `CAF4OHDSYQZF7CC4KJXRXTISPUIKR2VY66ZJCYPPMJSF6HDKH4JD2VUU` |
+| 部署交易 | `b4780e1351305ae4b5eeb9c32e8392331a40198cf5c183e4aee48180df8b84c3` |
+| S1 限额内 0.4，Allow | `d3de76d69b52518f190f76d5ac452fd1befd4f66f87ba0e130724be16d86ef84` |
+| S2 超预算 0.7，Deny reason 5 | `5b5a4120219e847e27152850efe7d5a151c399708e04a36be4cbc41f43558bcc` |
+| S3 非白名单 0.1，Deny reason 4 | `9e43c09f4c14784b49c1847a8fe0128f23a1798f167ddd8f8a28d4ad57656157` |
 
-S1 的 `decision` 是 1，`reason` 是 0，`spent_after` 是 `4000000`。S2 的 `decision` 是 2，`reason` 是 5。S3 的 `decision` 是 2，`reason` 是 4。后两笔没有转代币。三笔之后的链头是 `23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e`。
-
-核对空白名单时，所有者先把商户 A 移出（`4b1fd7de1849b55cbe0266fbb79232688a540751e4ee780921696183dec442d4`），页面显示「还没有商户」。再点 0.4，交易 `3609cddf84260e3a2f26a7fa9e59f80a9ae3ccae2033a11cc28e28eb03f16f13` 入账，`decision` 2，`reason` 4，余额和已花金额都没变。这条之后链序号是 4，链头是 `8d53f95d0802587b8412f3d9a7134a76ea332a3957968d22a36e2ed808726ae8`。
+S1 的 `decision` 是 1，`reason` 是 0，`spent_after` 是 `4000000`。S2 的 `decision` 是 2，`reason` 是 5。S3 的 `decision` 是 2，`reason` 是 4。后两笔没有转代币。三笔之后的链头是 `7d6af2c1f5d00b61ee60a62a8be937b47f4b945b3a9384c6ed385ac338b15e64`。
 
 交易在浏览器里的地址是 `https://stellar.expert/explorer/testnet/tx/<HASH>`。合约是 `https://stellar.expert/explorer/testnet/contract/<CONTRACT_ID>`。把尖括号里的占位换成上表的哈希或合约号。
 
-核对这一节 day19 页面记录的链头：
+核对这一节的链头：
+
+```bash
+npm run recompute testnet/rehearsal-page.json
+```
+
+这条命令改用该文件里的合约地址，并从部署交易或 S1 的账本往回读取事件。通过时，重算出的链头等于 `7d6af2c1f5d00b61ee60a62a8be937b47f4b945b3a9384c6ed385ac338b15e64`，序号是 3。
+
+更早一次用页面按钮提交的记录在 `testnet/day19-page.json`。那套合约是代币 `CCGORJI3CGKTK6JYHLANKBZP5TEL7V44UF47IURLR733YH7N3XN6OA6R`、策略 `CBDHXOJQJUGZDZR77P5LUMO3ZWRNMAWBGM2LPPMCEE7SXPWFGQOJP34G`、账户 `CB65JYJJAF5VZ35CK7CKZM5R4ZVUCU5TFFC7YNSODLYPXDV65633JPGO`。部署交易是 `90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14`。三笔哈希是 S1 `1db40da6adec253036e98666540ee7c9bc18cafb279102d694cf5f25d34c25fc`、S2 `bbe81c734ab7a6fe96f1992ee2e324faf65418f8748a3d76fd157533b4184e47`、S3 `1473ba14d144da8062ba1df686085bcf303b465ba34d8946bdc9d7f680c4e5e8`。三笔之后的链头是 `23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e`。
+
+核对那次记录：
 
 ```bash
 npm run recompute testnet/day19-page.json
 ```
 
-这条命令改用该文件里的合约地址，并从部署交易或 S1 的账本往回读取事件。通过时，重算出的链头等于文件里三笔之后的链头 `23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e`。
+命令同样改用文件里的合约地址，并从那次部署交易往回读事件。三笔之后的链头是上面的 `23fddaf4…`。随后为了核对空白名单，所有者把商户 A 移出（`4b1fd7de1849b55cbe0266fbb79232688a540751e4ee780921696183dec442d4`），再点 0.4，交易 `3609cddf84260e3a2f26a7fa9e59f80a9ae3ccae2033a11cc28e28eb03f16f13` 入账。这条把序号推进到 4，链头成为 `8d53f95d0802587b8412f3d9a7134a76ea332a3957968d22a36e2ed808726ae8`。所以上面这条命令现在核对到序号 4，打印的链头是 `8d53f95d…`，与文件里的 `auditHeadAfterEmptyDeny` 一致。
 
 更早的 day18 记录在 `testnet/day18-results.json`。这些交易的账本时间是 **2026-12-15 UTC**（S1 在账本 6257123，关闭时间 2026-12-15 04:34:28 UTC）。那三笔的哈希是 S1 `78af81dabe30c214bb766020b3eec97adda972450eb649d774f83457e4c9e19c`、S2 `a5f4d74cd1676e35f87343f2fede5232f84098429d9cf4d80146473ae5bde09c`、S3 `49e2aefa437826d3ace523564de500c43836bc5a4668e0c04d6bf4bcc76d3860`。三笔之后的链头是 `29e3b8fa43cf0b7a44c0db0ae036aee03d28ef7b71b0884294edee1981fc75da`。
 
@@ -164,7 +172,7 @@ npm run demo
 
 The command checks the Node and CLI versions. If `STELLAR_NETWORK` or the RPC is not testnet, including a value that exists only in `.env`, it refuses to start and does not deploy. It writes a gitignored `.env` locally without printing secrets, funds the fee account with Friendbot, builds and deploys the demo token, policy, and smart account, mints tokens, allowlists merchant A, and opens `http://localhost:5173`.
 
-The page shows the daily budget, the allowlist, three buttons, transaction hashes, account and merchant balances, and a recompute result the browser calculates itself. The three buttons submit S1, S2, and S3. The script does not submit those payments first. Signatures stay in `client/spendguard.mjs` and use the simulated ADDRESS_V2 payload. The browser never receives a secret. `npm run recompute` checks an account that is already deployed. `npm run demo -- --page` reopens the page without deploying again.
+The page shows the daily budget, the allowlist, three buttons, transaction hashes, account and merchant balances, and a recompute result the browser calculates itself. The three buttons follow S1, then S2, then S3: the next button stays disabled until the previous transaction is included. The script does not submit those payments first. The live record is the gitignored `testnet/live-run.json`. It does not rewrite the committed `testnet/day16-results.json`, `testnet/day18-results.json`, or `testnet/day19-page.json`. Signatures stay in `client/spendguard.mjs` and use the simulated ADDRESS_V2 payload. The browser never receives a secret. `npm run recompute` checks an account that is already deployed. `npm run demo -- --page` reopens the page without deploying again.
 
 **x402 / MPP is skipped this round.** There was no facilitator probe, no MPP charge, and no testnet USDC payment. The page says the same thing. Skipping it is not the same as finishing it.
 
@@ -190,31 +198,39 @@ There is no mainnet variable. The script refuses to start when `STELLAR_NETWORK`
 
 ### Testnet contracts and transactions
 
-This account is the one opened by the demo page. Spent was 0 and the audit sequence was 0 when the page opened. The three buttons submitted the payments, all three were included, and the browser SHA-256 of the event XDR matched `audit_head`. The RPC is `https://soroban-testnet.stellar.org`. The raw record is `testnet/day19-page.json`.
+This account was deployed from a clean directory after the review fixes, then the page buttons submitted S1, S2, and S3 in order. Spent was 0 and the audit sequence was 0 when the page opened. All three payments were included, and the browser SHA-256 of the event XDR matched `audit_head`. The RPC is `https://soroban-testnet.stellar.org`. The raw record is `testnet/rehearsal-page.json`. The ledger time is **2026-12-15 UTC** (S1 is ledger 6257677).
 
 | Item | Testnet id |
 | --- | --- |
-| Demo token | `CCGORJI3CGKTK6JYHLANKBZP5TEL7V44UF47IURLR733YH7N3XN6OA6R` |
-| Policy contract | `CBDHXOJQJUGZDZR77P5LUMO3ZWRNMAWBGM2LPPMCEE7SXPWFGQOJP34G` |
-| Smart account | `CB65JYJJAF5VZ35CK7CKZM5R4ZVUCU5TFFC7YNSODLYPXDV65633JPGO` |
-| Deploy transaction | `90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14` |
-| S1 in-budget 0.4, Allow | `1db40da6adec253036e98666540ee7c9bc18cafb279102d694cf5f25d34c25fc` |
-| S2 over budget 0.7, Deny reason 5 | `bbe81c734ab7a6fe96f1992ee2e324faf65418f8748a3d76fd157533b4184e47` |
-| S3 non-allowlisted 0.1, Deny reason 4 | `1473ba14d144da8062ba1df686085bcf303b465ba34d8946bdc9d7f680c4e5e8` |
+| Demo token | `CAIC43SJOA7NPONS4OXPBVTFVGUOI5ZTCYS723ZCTKNLBFYQBNCP6EN5` |
+| Policy contract | `CBLU4UTJJNESMYM5U3CUXDTDAJYXSCNTODGHKFDZP3ENKLFHDPUIRXMY` |
+| Smart account | `CAF4OHDSYQZF7CC4KJXRXTISPUIKR2VY66ZJCYPPMJSF6HDKH4JD2VUU` |
+| Deploy transaction | `b4780e1351305ae4b5eeb9c32e8392331a40198cf5c183e4aee48180df8b84c3` |
+| S1 in-budget 0.4, Allow | `d3de76d69b52518f190f76d5ac452fd1befd4f66f87ba0e130724be16d86ef84` |
+| S2 over budget 0.7, Deny reason 5 | `5b5a4120219e847e27152850efe7d5a151c399708e04a36be4cbc41f43558bcc` |
+| S3 non-allowlisted 0.1, Deny reason 4 | `9e43c09f4c14784b49c1847a8fe0128f23a1798f167ddd8f8a28d4ad57656157` |
 
-S1 has `decision` 1, `reason` 0, and `spent_after` `4000000`. S2 has `decision` 2 and `reason` 5. S3 has `decision` 2 and `reason` 4. Those two did not move tokens. After the three payments the chain head is `23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e`.
-
-For the empty-allowlist check, the owner revoked merchant A (`4b1fd7de1849b55cbe0266fbb79232688a540751e4ee780921696183dec442d4`). The page said "还没有商户". Clicking 0.4 again included `3609cddf84260e3a2f26a7fa9e59f80a9ae3ccae2033a11cc28e28eb03f16f13` with `decision` 2 and `reason` 4. Balances and spent did not change. The sequence is then 4 and the head is `8d53f95d0802587b8412f3d9a7134a76ea332a3957968d22a36e2ed808726ae8`.
+S1 has `decision` 1, `reason` 0, and `spent_after` `4000000`. S2 has `decision` 2 and `reason` 5. S3 has `decision` 2 and `reason` 4. Those two did not move tokens. After the three payments the chain head is `7d6af2c1f5d00b61ee60a62a8be937b47f4b945b3a9384c6ed385ac338b15e64`.
 
 A transaction link looks like `https://stellar.expert/explorer/testnet/tx/<HASH>`. A contract link looks like `https://stellar.expert/explorer/testnet/contract/<CONTRACT_ID>`. Replace the placeholder with a hash or contract id from the table.
 
-Check the day19 page-run chain head printed in this section:
+Check this section's chain head:
+
+```bash
+npm run recompute testnet/rehearsal-page.json
+```
+
+The script uses the contract ids in that file and reads events from the deploy transaction or from S1's ledger. When it passes, the head is `7d6af2c1f5d00b61ee60a62a8be937b47f4b945b3a9384c6ed385ac338b15e64` and the sequence is 3.
+
+An earlier page-button run is in `testnet/day19-page.json`. That account used token `CCGORJI3CGKTK6JYHLANKBZP5TEL7V44UF47IURLR733YH7N3XN6OA6R`, policy `CBDHXOJQJUGZDZR77P5LUMO3ZWRNMAWBGM2LPPMCEE7SXPWFGQOJP34G`, and account `CB65JYJJAF5VZ35CK7CKZM5R4ZVUCU5TFFC7YNSODLYPXDV65633JPGO`. The deploy transaction is `90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14`. The three hashes are S1 `1db40da6adec253036e98666540ee7c9bc18cafb279102d694cf5f25d34c25fc`, S2 `bbe81c734ab7a6fe96f1992ee2e324faf65418f8748a3d76fd157533b4184e47`, and S3 `1473ba14d144da8062ba1df686085bcf303b465ba34d8946bdc9d7f680c4e5e8`. After those three the head is `23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e`.
+
+Check that earlier record:
 
 ```bash
 npm run recompute testnet/day19-page.json
 ```
 
-The script uses the contract ids in that file and reads events from the deploy transaction or from S1's ledger. When it passes, the recomputed head is the head after the three payments, `23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e`.
+The command uses the contract ids in the file and reads events from that deploy transaction. The head after the three payments is the `23fddaf4…` above. A later empty-allowlist check revoked merchant A (`4b1fd7de1849b55cbe0266fbb79232688a540751e4ee780921696183dec442d4`) and included `3609cddf84260e3a2f26a7fa9e59f80a9ae3ccae2033a11cc28e28eb03f16f13`. That moved the sequence to 4 and the head to `8d53f95d0802587b8412f3d9a7134a76ea332a3957968d22a36e2ed808726ae8`. The command now checks through sequence 4 and prints that `8d53f95d…` head, which matches `auditHeadAfterEmptyDeny` in the file.
 
 An earlier day18 record is in `testnet/day18-results.json`. Those transactions closed on **2026-12-15 UTC** (S1 is ledger 6257123, closed at 2026-12-15 04:34:28 UTC). Its hashes are S1 `78af81dabe30c214bb766020b3eec97adda972450eb649d774f83457e4c9e19c`, S2 `a5f4d74cd1676e35f87343f2fede5232f84098429d9cf4d80146473ae5bde09c`, and S3 `49e2aefa437826d3ace523564de500c43836bc5a4668e0c04d6bf4bcc76d3860`. After those three the head is `29e3b8fa43cf0b7a44c0db0ae036aee03d28ef7b71b0884294edee1981fc75da`.
 
