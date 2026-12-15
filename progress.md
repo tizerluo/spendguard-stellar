@@ -115,3 +115,27 @@
 - 浏览器重算通过，序号 3，链头 `7d6af2c1f5d00b61ee60a62a8be937b47f4b945b3a9384c6ed385ac338b15e64`。`npm run recompute testnet/rehearsal-page.json` 得到同一个链头。
 - `npm run recompute testnet/day19-page.json` 也通过。那套账户后来还有空白名单的第 4 条，所以命令打印的链头是 `8d53f95d0802587b8412f3d9a7134a76ea332a3957968d22a36e2ed808726ae8`，不是三笔之后的 `23fddaf4…`。README 按这个结果写明。
 - gitleaks 对仓库历史扫描，没有发现泄漏。公开的合约地址和交易哈希在 `.gitleaks.toml` 里允许通过。`.env` 不在允许名单里。
+
+## 2026-12-15 规则代理与本地商户
+
+### 我们实现了哪些功能？
+
+- 规则代理没有模型。三笔报价都调用智能账户的 `attempt`，由代理密钥签名。代理不预判预算，也不调用 `transfer`、`mint` 或 `recover`。
+- 本地 HTTP 商户是模拟。它只根据链上交易决定结果：允许才返回数据，拒绝、没入账或商户金额对不上都返回 402，并且不带数据。请求里自报的 decision 不会被采纳。
+- `npm run agent-demo` 每次生成新的测试网费用账户，写到 gitignore 的 `.env.agent-demo`，不改 `.env`。终端打印 stellar.expert 测试网链接。当场记录在 gitignore 的 `testnet/agent-live.json`。一次干净运行提交在 `testnet/agent-demo.json`。
+- 那次运行：代币 `CBJNLDF5DAMLOMZBVH4DPJ2W5CSBALQCS4ZRE6X4VRJZI5RUMG6YHGKP`，策略 `CCO2FN7JRMOWI5S65KPF6P3NPNOXVNTKU6YAPBP5IMMO4DKHFXBADU2X`，账户 `CCBOFQSHO6MIM2UAMN5ZQT4JSIJFI7QUJTGKULW7ARX5ZQAYZFRXW72U`。部署交易 `0f3eadb12b1d9faa63de2713156e35810189fd2a5f70764e92d5c50e7fe75d27`。
+- 限额内 `b512ac9cc69a951c8226a7a6fd871fff25d50628fdc9b0cf65e15b093e70071b`，decision 1，接口 200，账户从 50000000 减到 46000000，商户 A 收到 4000000。超预算 `ce40ddf8e480b729ec2bb73e94df83a9c593194c4ebf92bc23a84ee57e780d1c`，decision 2，reason 5，接口 402，余额不变。名单外 `7369dedb50c06918bc42028522c1be303649384e46822716a15b4010da0f1e3e`，decision 2，reason 4，接口 402，余额不变。重算通过，序号 3，链头 `f9044dda4bd31ba60a60a614b95122bbadf41b920d52332031ab7ef2d368ede3`。
+- 页面上 S1 入账后禁用。收回按钮要等 S1 入账才启用。
+- `npm run recompute <文件>` 在结果文件已有合约号时，不再要求 `.env` 里的密钥。空密钥不会再走到 “encoded argument must be of type String”。
+- README 的 CLI 安装改为解压到 `/tmp`。仓库根目录的 `stellar` 二进制和发行包被 gitignore。
+- `package-lock.json` 的根包写上 `license: MIT`。
+
+### 我们遇到了哪些错误？
+
+- 只读重算如果用一把还没上链的随机密钥去模拟，RPC 会说账户不存在。
+- 空的 `.env` 让 `Keypair.fromSecret` 收到空值，报错不是“缺少合约号”。
+
+### 我们是如何解决这些错误的？
+
+- 文件里已经有三个合约号、又没有密钥时，向 Friendbot 申请一个临时测试网账户，只用来模拟读取。这个账户不写入 `.env`，也不签名提交。
+- 计划函数先检查网络和合约号。缺合约号时直接说明缺合约号。有合约号且没有密钥时走只读路径。

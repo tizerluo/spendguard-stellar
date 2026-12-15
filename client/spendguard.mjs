@@ -233,6 +233,7 @@ export function decisionFrom(response) {
           seq: Number(data.seq),
           spentAfter: `${data.spent_after}`,
           amount: `${data.amount}`,
+          merchant: typeof data.merchant === "string" ? data.merchant : "",
         };
       }
     }
@@ -286,6 +287,28 @@ export class SpendGuard {
       tokenId: env.TOKEN_CONTRACT_ID,
       policyId: env.POLICY_CONTRACT_ID,
       accountId: env.ACCOUNT_CONTRACT_ID,
+    });
+  }
+
+  /**
+   * 只读重算。不读取密钥，也不把临时账户写进文件。
+   * 模拟读取需要一个已存在的测试网账户，所以向 Friendbot 申请一次。
+   */
+  static async readOnly({ rpcUrl = RPC_URL, tokenId, policyId, accountId }) {
+    if (!tokenId || !policyId || !accountId) {
+      throw new Error("只读重算需要代币、策略和账户三个合约号");
+    }
+    const fee = Keypair.random();
+    const server = new Server(rpcUrl);
+    await server.requestAirdrop(fee.publicKey());
+    return new SpendGuard({
+      rpcUrl,
+      fee,
+      owner: fee,
+      agent: fee,
+      tokenId,
+      policyId,
+      accountId,
     });
   }
 

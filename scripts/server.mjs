@@ -132,7 +132,7 @@ function readRecord(recordPath) {
 /** 已提交的测试网记录只能读，不能被当场演示改写。 */
 export function assertLiveRecordPath(recordPath) {
   const normalized = String(recordPath || "").replaceAll("\\", "/");
-  const frozen = ["day16-results.json", "day18-results.json", "day19-page.json"];
+  const frozen = ["day16-results.json", "day18-results.json", "day19-page.json", "agent-demo.json", "rehearsal-page.json"];
   if (frozen.some((name) => normalized.endsWith(`/${name}`) || normalized === name)) {
     throw new Error("不能写入已提交的测试网记录");
   }

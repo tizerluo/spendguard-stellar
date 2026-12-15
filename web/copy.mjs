@@ -112,15 +112,15 @@ export function recomputeVerdict({ storedSeq, storedHead, events }) {
 export const PAY_ORDER = ["s1", "s2", "s3"];
 
 /**
- * 已入账的场景名。收回不占这个顺序。
- * 只有前一笔在名单里，当前按钮才能点。
+ * 已入账的场景名。收回不占 S1、S2、S3 的顺序。
+ * S1 入账后就不能再点。收回要等 S1 入账。S2 等 S1，S3 等 S2。
  */
 export function sceneUnlocked(scene, landed) {
-  if (scene === "recover") return true;
+  const done = new Set(Array.isArray(landed) ? landed : []);
+  if (scene === "recover") return done.has("s1");
   const index = PAY_ORDER.indexOf(scene);
   if (index < 0) return false;
-  if (index === 0) return true;
-  const done = new Set(Array.isArray(landed) ? landed : []);
+  if (index === 0) return !done.has("s1");
   return done.has(PAY_ORDER[index - 1]);
 }
 

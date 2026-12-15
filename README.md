@@ -34,14 +34,14 @@ SpendGuard 是 Stellar 测试网上的一个智能账户。用户把每日预算
 
 不需要 Docker，不需要主网账户。
 
-在仓库根目录先安装依赖，再启动演示：
+在仓库根目录先安装依赖，再启动演示。CLI 的压缩包和解压出的二进制放在 `/tmp`，不要留在仓库根目录：
 
 ```bash
-curl -fsSL -o stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz \
-  https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
-tar -xzf stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
 mkdir -p "$HOME/.local/bin"
-install -m 755 stellar "$HOME/.local/bin/stellar"
+curl -fsSL -o /tmp/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz \
+  https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+tar -xzf /tmp/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+install -m 755 /tmp/stellar "$HOME/.local/bin/stellar"
 export PATH="$HOME/.local/bin:$PATH"
 
 npm install
@@ -51,6 +51,16 @@ npm run demo
 这条命令会检查 Node 与 CLI 版本。`STELLAR_NETWORK` 或 RPC 只要不是测试网（包括只写在 `.env` 里的值），命令会拒绝启动，不会部署。它在本地生成 gitignore 的 `.env`（不打印密钥），用 Friendbot 给费用账户打测试网 XLM，编译并部署演示代币、策略合约和智能账户，铸造代币，把商户 A 加入白名单，然后打开 `http://localhost:5173`。
 
 页面上能看到当日预算、白名单、三个按钮、交易哈希、账户和商户余额，以及浏览器自己算出的重算结果。三个按钮按 S1、S2、S3 的顺序点：上一笔入账之前，下一笔不能点。脚本不会提前把这三笔付掉。当场记录写在 gitignore 的 `testnet/live-run.json`，不会改写已经提交的 `testnet/day16-results.json`、`testnet/day18-results.json` 或 `testnet/day19-page.json`。签名仍在 `client/spendguard.mjs`，用的是模拟给出的 ADDRESS_V2 载荷。浏览器拿不到密钥。单独复核已部署账户可以运行 `npm run recompute`。已经部署过、只想重新打开页面时，用 `npm run demo -- --page`。
+
+规则代理另有一条命令。它每次使用新的测试网费用账户，密钥写在 gitignore 的 `.env.agent-demo`，不改 `.env`：
+
+```bash
+npm run agent-demo
+```
+
+这条命令部署合约，在本机启动模拟商户，让代理按顺序做三笔 `attempt`，然后重算哈希链。终端打印每笔交易的 stellar.expert 测试网链接。当场记录写在 gitignore 的 `testnet/agent-live.json`。
+
+本地 API 商户是模拟：它跑在本机，不收真实资金，也不上主网。链上真实的是智能账户的 `attempt`（由代理密钥签名）、Decision 事件，以及仅在允许时发生的演示代币转账。超预算和名单外的请求会在链上留下拒绝事件，代币不转出，接口返回 402。代理不能绕过策略。
 
 **x402 / MPP 这一轮跳过。** 没有探测 facilitator，没有发起 MPP charge，也没有用测试网 USDC 付过款。页面底部写了同一句话。不要把跳过读成已经完成。
 
@@ -98,7 +108,27 @@ S1 的 `decision` 是 1，`reason` 是 0，`spent_after` 是 `4000000`。S2 的 
 npm run recompute testnet/rehearsal-page.json
 ```
 
-这条命令改用该文件里的合约地址，并从部署交易或 S1 的账本往回读取事件。通过时，重算出的链头等于 `7d6af2c1f5d00b61ee60a62a8be937b47f4b945b3a9384c6ed385ac338b15e64`，序号是 3。
+这条命令改用该文件里的合约地址，并从部署交易或 S1 的账本往回读取事件。通过时，重算出的链头等于 `7d6af2c1f5d00b61ee60a62a8be937b47f4b945b3a9384c6ed385ac338b15e64`，序号是 3。结果文件里已经有合约号时，不需要 `.env` 里的密钥。
+
+### 代理调用本地商户
+
+下面这套是 `npm run agent-demo` 的一次干净运行。本地 API 商户是模拟。链上真实的是三笔 `attempt`、Decision 事件，以及限额内那一笔的演示代币转账。原始记录在 `testnet/agent-demo.json`。S1 在账本 6257754，时间是 **2026-12-15 UTC**。
+
+| 项目 | 测试网标识 |
+| --- | --- |
+| 演示代币 | `CBJNLDF5DAMLOMZBVH4DPJ2W5CSBALQCS4ZRE6X4VRJZI5RUMG6YHGKP` |
+| 策略合约 | `CCO2FN7JRMOWI5S65KPF6P3NPNOXVNTKU6YAPBP5IMMO4DKHFXBADU2X` |
+| 智能账户 | `CCBOFQSHO6MIM2UAMN5ZQT4JSIJFI7QUJTGKULW7ARX5ZQAYZFRXW72U` |
+| 部署交易 | `0f3eadb12b1d9faa63de2713156e35810189fd2a5f70764e92d5c50e7fe75d27` |
+| 限额内 0.4，Allow，接口 200 | `b512ac9cc69a951c8226a7a6fd871fff25d50628fdc9b0cf65e15b093e70071b` |
+| 超预算 0.7，Deny reason 5，接口 402 | `ce40ddf8e480b729ec2bb73e94df83a9c593194c4ebf92bc23a84ee57e780d1c` |
+| 非白名单 0.1，Deny reason 4，接口 402 | `7369dedb50c06918bc42028522c1be303649384e46822716a15b4010da0f1e3e` |
+
+限额内那一笔 `decision` 是 1，`reason` 是 0，账户余额从 `50000000` 减到 `46000000`，商户 A 收到 `4000000`，接口返回了模拟数据。后两笔 `decision` 是 2，余额没有变化，接口没有数据。三笔之后的链头是 `f9044dda4bd31ba60a60a614b95122bbadf41b920d52332031ab7ef2d368ede3`，序号是 3。
+
+```bash
+npm run recompute testnet/agent-demo.json
+```
 
 更早一次用页面按钮提交的记录在 `testnet/day19-page.json`。那套合约是代币 `CCGORJI3CGKTK6JYHLANKBZP5TEL7V44UF47IURLR733YH7N3XN6OA6R`、策略 `CBDHXOJQJUGZDZR77P5LUMO3ZWRNMAWBGM2LPPMCEE7SXPWFGQOJP34G`、账户 `CB65JYJJAF5VZ35CK7CKZM5R4ZVUCU5TFFC7YNSODLYPXDV65633JPGO`。部署交易是 `90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14`。三笔哈希是 S1 `1db40da6adec253036e98666540ee7c9bc18cafb279102d694cf5f25d34c25fc`、S2 `bbe81c734ab7a6fe96f1992ee2e324faf65418f8748a3d76fd157533b4184e47`、S3 `1473ba14d144da8062ba1df686085bcf303b465ba34d8946bdc9d7f680c4e5e8`。三笔之后的链头是 `23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e`。
 
@@ -156,14 +186,14 @@ Install:
 
 Docker is not required. A mainnet account is not required.
 
-From the repository root, install dependencies, then start the demo:
+From the repository root, install dependencies, then start the demo. Put the CLI tarball and the unpacked binary in `/tmp`, not in the repository root:
 
 ```bash
-curl -fsSL -o stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz \
-  https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
-tar -xzf stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
 mkdir -p "$HOME/.local/bin"
-install -m 755 stellar "$HOME/.local/bin/stellar"
+curl -fsSL -o /tmp/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz \
+  https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+tar -xzf /tmp/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz -C /tmp
+install -m 755 /tmp/stellar "$HOME/.local/bin/stellar"
 export PATH="$HOME/.local/bin:$PATH"
 
 npm install
@@ -173,6 +203,16 @@ npm run demo
 The command checks the Node and CLI versions. If `STELLAR_NETWORK` or the RPC is not testnet, including a value that exists only in `.env`, it refuses to start and does not deploy. It writes a gitignored `.env` locally without printing secrets, funds the fee account with Friendbot, builds and deploys the demo token, policy, and smart account, mints tokens, allowlists merchant A, and opens `http://localhost:5173`.
 
 The page shows the daily budget, the allowlist, three buttons, transaction hashes, account and merchant balances, and a recompute result the browser calculates itself. The three buttons follow S1, then S2, then S3: the next button stays disabled until the previous transaction is included. The script does not submit those payments first. The live record is the gitignored `testnet/live-run.json`. It does not rewrite the committed `testnet/day16-results.json`, `testnet/day18-results.json`, or `testnet/day19-page.json`. Signatures stay in `client/spendguard.mjs` and use the simulated ADDRESS_V2 payload. The browser never receives a secret. `npm run recompute` checks an account that is already deployed. `npm run demo -- --page` reopens the page without deploying again.
+
+The rule-based agent has its own command. Each run uses a new testnet fee account. The keys go in the gitignored `.env.agent-demo` and do not change `.env`:
+
+```bash
+npm run agent-demo
+```
+
+The command deploys the contracts, starts the local mock merchant, has the agent submit three `attempt` calls in order, then recomputes the hash chain. The terminal prints a stellar.expert testnet link for each transaction. The live record is the gitignored `testnet/agent-live.json`.
+
+The API merchant is a local mock. It does not take real funds and it is not on mainnet. What is real on-chain is the smart account `attempt` signed by the agent key, the Decision events, and the demo-token transfer that happens only when the payment is allowed. An over-budget or non-allowlisted request still leaves a deny event on-chain, moves no tokens, and the API returns 402. The agent cannot bypass the policy.
 
 **x402 / MPP is skipped this round.** There was no facilitator probe, no MPP charge, and no testnet USDC payment. The page says the same thing. Skipping it is not the same as finishing it.
 
@@ -220,7 +260,27 @@ Check this section's chain head:
 npm run recompute testnet/rehearsal-page.json
 ```
 
-The script uses the contract ids in that file and reads events from the deploy transaction or from S1's ledger. When it passes, the head is `7d6af2c1f5d00b61ee60a62a8be937b47f4b945b3a9384c6ed385ac338b15e64` and the sequence is 3.
+The script uses the contract ids in that file and reads events from the deploy transaction or from S1's ledger. When it passes, the head is `7d6af2c1f5d00b61ee60a62a8be937b47f4b945b3a9384c6ed385ac338b15e64` and the sequence is 3. A result file that already contains the contract ids does not need secrets in `.env`.
+
+### Agent calls to the local merchant
+
+This account is one clean `npm run agent-demo` run. The API merchant is a local mock. What is real on-chain is the three `attempt` calls, the Decision events, and the demo-token transfer on the in-budget payment. The raw record is `testnet/agent-demo.json`. S1 is ledger 6257754, on **2026-12-15 UTC**.
+
+| Item | Testnet id |
+| --- | --- |
+| Demo token | `CBJNLDF5DAMLOMZBVH4DPJ2W5CSBALQCS4ZRE6X4VRJZI5RUMG6YHGKP` |
+| Policy contract | `CCO2FN7JRMOWI5S65KPF6P3NPNOXVNTKU6YAPBP5IMMO4DKHFXBADU2X` |
+| Smart account | `CCBOFQSHO6MIM2UAMN5ZQT4JSIJFI7QUJTGKULW7ARX5ZQAYZFRXW72U` |
+| Deploy transaction | `0f3eadb12b1d9faa63de2713156e35810189fd2a5f70764e92d5c50e7fe75d27` |
+| Within budget 0.4, Allow, HTTP 200 | `b512ac9cc69a951c8226a7a6fd871fff25d50628fdc9b0cf65e15b093e70071b` |
+| Over budget 0.7, Deny reason 5, HTTP 402 | `ce40ddf8e480b729ec2bb73e94df83a9c593194c4ebf92bc23a84ee57e780d1c` |
+| Not allowlisted 0.1, Deny reason 4, HTTP 402 | `7369dedb50c06918bc42028522c1be303649384e46822716a15b4010da0f1e3e` |
+
+The in-budget payment has `decision` 1 and `reason` 0. The account balance moved from `50000000` to `46000000`, merchant A received `4000000`, and the API returned the mock payload. The other two have `decision` 2, the balances did not change, and the API returned no data. After the three payments the chain head is `f9044dda4bd31ba60a60a614b95122bbadf41b920d52332031ab7ef2d368ede3` and the sequence is 3.
+
+```bash
+npm run recompute testnet/agent-demo.json
+```
 
 An earlier page-button run is in `testnet/day19-page.json`. That account used token `CCGORJI3CGKTK6JYHLANKBZP5TEL7V44UF47IURLR733YH7N3XN6OA6R`, policy `CBDHXOJQJUGZDZR77P5LUMO3ZWRNMAWBGM2LPPMCEE7SXPWFGQOJP34G`, and account `CB65JYJJAF5VZ35CK7CKZM5R4ZVUCU5TFFC7YNSODLYPXDV65633JPGO`. The deploy transaction is `90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14`. The three hashes are S1 `1db40da6adec253036e98666540ee7c9bc18cafb279102d694cf5f25d34c25fc`, S2 `bbe81c734ab7a6fe96f1992ee2e324faf65418f8748a3d76fd157533b4184e47`, and S3 `1473ba14d144da8062ba1df686085bcf303b465ba34d8946bdc9d7f680c4e5e8`. After those three the head is `23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e`.
 
