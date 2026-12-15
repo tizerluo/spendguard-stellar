@@ -60,7 +60,7 @@ npm run agent-demo
 
 这条命令部署合约，在本机启动模拟商户，让代理按顺序做三笔 `attempt`，再用同一笔 Allow 换第二份相同报价，然后重算哈希链。第二次报价在链下得到 402，不再提交新交易。终端打印每笔交易的 stellar.expert 测试网链接。当场记录写在 gitignore 的 `testnet/agent-live.json`。
 
-本地 API 商户是模拟：它跑在本机，不收真实资金，也不上主网。链上真实的是智能账户的 `attempt`（由代理密钥签名）、Decision 事件，以及仅在允许时发生的演示代币转账。超预算和名单外的请求会在链上留下拒绝事件，代币不转出，接口返回 402。代理不能绕过策略。商户只接受这个策略合约发出的、主题为 `spendguard_v1` 和 `decision`、并且账户与报价一致的 Decision。用过的交易哈希不能再换一份数据。
+本地 API 商户是模拟：它跑在本机，不收真实资金，也不上主网。链上真实的是智能账户的 `attempt`（由代理密钥签名）、Decision 事件，以及仅在允许时发生的演示代币转账。超预算和名单外的请求会在链上留下拒绝事件，代币不转出，接口返回 402。代理不能绕过策略。商户只接受这个策略合约发出的、主题为 `spendguard_v1` 和 `decision`、并且账户与报价一致的 Decision。用过的交易哈希不能再换一份数据。演示里这个集合只放在内存中，进程退出后就清空。正式环境要把用过的哈希持久化。
 
 **x402 / MPP 这一轮跳过。** 没有探测 facilitator，没有发起 MPP charge，也没有用测试网 USDC 付过款。页面底部写了同一句话。不要把跳过读成已经完成。
 
@@ -212,7 +212,7 @@ npm run agent-demo
 
 The command deploys the contracts, starts the local mock merchant, has the agent submit three `attempt` calls in order, then offers the same Allow hash for a second identical quote, and recomputes the hash chain. That second quote is refused off-chain with 402, and no new transaction is submitted. The terminal prints a stellar.expert testnet link for each transaction. The live record is the gitignored `testnet/agent-live.json`.
 
-The API merchant is a local mock. It does not take real funds and it is not on mainnet. What is real on-chain is the smart account `attempt` signed by the agent key, the Decision events, and the demo-token transfer that happens only when the payment is allowed. An over-budget or non-allowlisted request still leaves a deny event on-chain, moves no tokens, and the API returns 402. The agent cannot bypass the policy. The merchant accepts a Decision only when this policy contract emitted it, the topics are `spendguard_v1` and `decision`, and the account matches the quote. A transaction hash that already paid cannot buy the data again.
+The API merchant is a local mock. It does not take real funds and it is not on mainnet. What is real on-chain is the smart account `attempt` signed by the agent key, the Decision events, and the demo-token transfer that happens only when the payment is allowed. An over-budget or non-allowlisted request still leaves a deny event on-chain, moves no tokens, and the API returns 402. The agent cannot bypass the policy. The merchant accepts a Decision only when this policy contract emitted it, the topics are `spendguard_v1` and `decision`, and the account matches the quote. A transaction hash that already paid cannot buy the data again. The demo keeps that used-hash set in memory, so it is empty after the process exits. Production would persist it.
 
 **x402 / MPP is skipped this round.** There was no facilitator probe, no MPP charge, and no testnet USDC payment. The page says the same thing. Skipping it is not the same as finishing it.
 

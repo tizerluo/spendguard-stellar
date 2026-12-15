@@ -291,3 +291,98 @@ test("重放同一笔交易哈希得到 402", async () => {
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("小写付款后再用大写哈希换新报价得到 402", async () => {
+  const hash = "ab".repeat(32);
+  let lookups = 0;
+  const server = await startMerchant({
+    port: 0,
+    jobs: JOBS,
+    merchants,
+    accountId: ACCOUNT,
+    policyId: POLICY,
+    lookup: async (incoming) => {
+      lookups += 1;
+      return { ...allow, hash: String(incoming).toUpperCase() };
+    },
+  });
+  const { port } = server.address();
+  try {
+    const first = await postJson(port, "/quote", { job: "within-budget" });
+    const paid = await postJson(port, "/call", {
+      quoteId: first.id,
+      nonce: first.nonce,
+      txHash: hash,
+    });
+    assert.equal(paid.status, 200);
+    assert.equal(paid.hash, hash);
+
+    const second = await postJson(port, "/quote", { job: "within-budget" });
+    const replay = await postJson(port, "/call", {
+      quoteId: second.id,
+      nonce: second.nonce,
+      txHash: hash.toUpperCase(),
+    });
+    assert.equal(replay.status, 402);
+    assert.equal(replay.data, null);
+    assert.equal(replay.paid, false);
+    assert.equal(replay.message, "这笔交易已经用过");
+    assert.equal(lookups, 1);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("同一哈希同时提交只有一笔 200", { timeout: 5000 }, async () => {
+  const hash = "ef".repeat(32);
+  let lookups = 0;
+  let releaseLookup;
+  const hold = new Promise((resolve) => {
+    releaseLookup = resolve;
+  });
+  const server = await startMerchant({
+    port: 0,
+    jobs: JOBS,
+    merchants,
+    accountId: ACCOUNT,
+    policyId: POLICY,
+    lookup: async () => {
+      lookups += 1;
+      await hold;
+      return { ...allow, hash };
+    },
+  });
+  const { port } = server.address();
+  try {
+    const first = await postJson(port, "/quote", { job: "within-budget" });
+    const second = await postJson(port, "/quote", { job: "within-budget" });
+    let refused = null;
+    const calls = [first, second].map((quote) =>
+      postJson(port, "/call", {
+        quoteId: quote.id,
+        nonce: quote.nonce,
+        txHash: hash,
+      }).then((row) => {
+        if (row.status === 402) refused = row;
+        return row;
+      }),
+    );
+    const started = Date.now();
+    while (!refused) {
+      if (Date.now() - started > 2000) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    releaseLookup();
+    const rows = await Promise.all(calls);
+    const paid = rows.filter((row) => row.status === 200);
+    const denied = rows.filter((row) => row.status === 402);
+    assert.equal(paid.length, 1);
+    assert.equal(denied.length, 1);
+    assert.equal(denied[0].data, null);
+    assert.equal(denied[0].message, "这笔交易已经用过");
+    assert.equal(lookups, 1);
+  } finally {
+    releaseLookup();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

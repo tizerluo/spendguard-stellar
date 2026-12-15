@@ -76,6 +76,14 @@ function sendJson(res, status, body) {
   res.end(raw);
 }
 
+/** 交易哈希只按小写的 64 位十六进制比较和记录。大小写不同仍是同一笔。 */
+export function normalizeTxHash(value) {
+  if (typeof value !== "string") return null;
+  const hash = value.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(hash)) return null;
+  return hash;
+}
+
 function issueQuote(job, merchants, accountId, policyId) {
   return {
     id: randomBytes(16).toString("hex"),
@@ -91,7 +99,8 @@ function issueQuote(job, merchants, accountId, policyId) {
 
 /**
  * 启动本地商户。lookup 负责按交易哈希读取链上结果，调用方不能把决策直接塞进请求。
- * 每张报价带一次性口令。成功放行过的交易哈希记在集合里，再次使用直接 402。
+ * 每张报价带一次性口令。用过的交易哈希放在内存集合里，再次使用直接 402。
+ * 查链之前先占住哈希，核对失败再放开，避免两笔并发请求都放行。
  * 返回的 server 已经在监听。
  */
 export function startMerchant({ port = 0, jobs, merchants, lookup, accountId, policyId }) {
@@ -130,23 +139,47 @@ export function startMerchant({ port = 0, jobs, merchants, lookup, accountId, po
           sendJson(res, 402, { paid: false, data: null, message: "报价口令不对" });
           return;
         }
-        // 重放同一笔 Allow 不再查链，也不再放行。
-        if (typeof body.txHash === "string" && used.has(body.txHash)) {
+        const requested = normalizeTxHash(body.txHash);
+        if (!requested) {
+          sendJson(res, 402, { paid: false, data: null, hash: null, message: "交易哈希无效" });
+          return;
+        }
+        // 重放同一笔 Allow 不再查链，也不再放行。大小写不同也算同一笔。
+        if (used.has(requested)) {
           sendJson(res, 402, {
             paid: false,
             data: null,
-            hash: body.txHash,
+            hash: requested,
             message: "这笔交易已经用过",
           });
           return;
         }
-        const chain = await lookup(body.txHash);
-        const outcome = fulfill(quote, chain);
-        if (outcome.status === 200) {
-          used.add(chain.hash);
-          quotes.delete(quote.id);
+        // 先占住，再去查链。中间不能有 await，否则两笔并发会都通过检查。
+        used.add(requested);
+        try {
+          const chain = await lookup(body.txHash);
+          const lookedUp = normalizeTxHash(chain?.hash);
+          if (!lookedUp || lookedUp !== requested) {
+            used.delete(requested);
+            sendJson(res, 402, {
+              paid: false,
+              data: null,
+              hash: requested,
+              message: "交易哈希和链上结果不一致",
+            });
+            return;
+          }
+          const outcome = fulfill(quote, { ...chain, hash: lookedUp });
+          if (outcome.status === 200) {
+            quotes.delete(quote.id);
+          } else {
+            used.delete(requested);
+          }
+          sendJson(res, outcome.status, outcome.body);
+        } catch (error) {
+          used.delete(requested);
+          throw error;
         }
-        sendJson(res, outcome.status, outcome.body);
         return;
       }
       sendJson(res, 404, { paid: false, data: null, message: "没有这个路径" });
