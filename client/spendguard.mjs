@@ -5,6 +5,7 @@ import {
   Address,
   Keypair,
   Networks,
+  StrKey,
   authorizeEntry,
   hash,
   nativeToScVal,
@@ -219,6 +220,10 @@ function clientOptions(fee, rpcUrl) {
   };
 }
 
+/**
+ * 只给调用方展示自己这笔回执。
+ * 放行付款不能用它：它不核对发事件的合约、主题和账户。
+ */
 export function decisionFrom(response) {
   const groups = response.events?.contractEventsXdr || [];
   for (const group of groups) {
@@ -239,6 +244,95 @@ export function decisionFrom(response) {
     }
   }
   return null;
+}
+
+/** 事件上的合约号是 32 字节哈希。策略合约的 C 地址要先解开再比。 */
+function contractHex(value) {
+  if (value == null) return "";
+  const text = typeof value === "string" ? value : String(value);
+  return text.toLowerCase();
+}
+
+/**
+ * 只接受这个策略合约发出的 Decision。
+ * 主题必须是 spendguard_v1、decision 和这个账户。数据里的账户也要一致。
+ * 别的合约即使塞进同样的字段，也返回 null。
+ */
+export function readSpendGuardDecision(response, { policyId, accountId } = {}) {
+  if (!policyId || !accountId) return null;
+  let expected = "";
+  try {
+    expected = Buffer.from(StrKey.decodeContract(policyId)).toString("hex");
+  } catch {
+    return null;
+  }
+  const groups = response?.events?.contractEventsXdr || [];
+  for (const group of groups) {
+    for (const event of group || []) {
+      if (contractHex(event?.contractId) !== expected) continue;
+      const body = event?.body;
+      if (!body || body.type !== "v0") continue;
+      const topics = body.v0.topics || [];
+      if (topics.length < 3) continue;
+      let topicName = "";
+      let topicKind = "";
+      let topicAccount = "";
+      try {
+        topicName = scValToNative(topics[0]);
+        topicKind = scValToNative(topics[1]);
+        topicAccount = scValToNative(topics[2]);
+      } catch {
+        continue;
+      }
+      if (topicName !== "spendguard_v1" || topicKind !== "decision" || topicAccount !== accountId) {
+        continue;
+      }
+      let data;
+      try {
+        data = scValToNative(body.v0.data);
+      } catch {
+        continue;
+      }
+      if (!data || typeof data !== "object" || !("decision" in data)) continue;
+      if (data.smart_account !== accountId) continue;
+      return {
+        decision: Number(data.decision),
+        reason: Number(data.reason),
+        seq: Number(data.seq),
+        spentAfter: `${data.spent_after}`,
+        amount: `${data.amount}`,
+        merchant: typeof data.merchant === "string" ? data.merchant : "",
+        policyId,
+        account: accountId,
+        topicOk: true,
+        policyOk: true,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * 把一笔已入账的交易收成商户能核对的付款。
+ * 对不上策略合约、主题或账户时，不把事件里的 decision 当成允许。
+ */
+export function paymentFromTx(response, hash, binding) {
+  const event = readSpendGuardDecision(response, binding);
+  if (!event) {
+    return {
+      included: Boolean(response?.events),
+      hash,
+      policyOk: false,
+      topicOk: false,
+      policyId: "",
+      account: "",
+      decision: null,
+      reason: null,
+      merchant: "",
+      amount: "",
+    };
+  }
+  return { included: true, hash, ...event };
 }
 
 function explainFailure(response) {

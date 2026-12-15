@@ -24,7 +24,7 @@ import {
   DAILY_LIMIT,
   MINT_AMOUNT,
   SpendGuard,
-  decisionFrom,
+  paymentFromTx,
 } from "../client/spendguard.mjs";
 import { assertTestnet } from "./network.mjs";
 
@@ -174,20 +174,24 @@ function writeLive(record) {
   writeFileSync(livePath, `${JSON.stringify(record, null, 2)}\n`);
 }
 
-async function lookupAttempt(server, hash) {
+async function lookupAttempt(server, hash, binding) {
   const tx = await server.getTransaction(hash);
   if (tx.status !== Api.GetTransactionStatus.SUCCESS) {
-    return { included: false, hash, decision: null, reason: null, merchant: "", amount: "" };
+    return {
+      included: false,
+      hash,
+      policyOk: false,
+      topicOk: false,
+      policyId: "",
+      account: "",
+      decision: null,
+      reason: null,
+      merchant: "",
+      amount: "",
+    };
   }
-  const event = decisionFrom(tx);
-  return {
-    included: true,
-    hash: tx.txHash || hash,
-    decision: event?.decision ?? null,
-    reason: event?.reason ?? null,
-    merchant: event?.merchant || "",
-    amount: event?.amount || "",
-  };
+  // 只把本策略合约、spendguard_v1、本账户的 Decision 交给商户。
+  return paymentFromTx(tx, tx.txHash || hash, binding);
 }
 
 function expectCase(row, job, balances) {
@@ -302,7 +306,13 @@ async function main() {
     port: 8787,
     jobs: JOBS,
     merchants,
-    lookup: (hash) => lookupAttempt(rpc, hash),
+    accountId: account.contractId,
+    policyId: policy.contractId,
+    lookup: (hash) =>
+      lookupAttempt(rpc, hash, {
+        policyId: policy.contractId,
+        accountId: account.contractId,
+      }),
   });
   const baseUrl = "http://127.0.0.1:8787";
   console.log(`本地商户 ${baseUrl} 。这是模拟接口，不是链上合约。`);
@@ -332,6 +342,45 @@ async function main() {
       });
       console.log(`${job.title} ${row.httpStatus} ${expertTx(row.hash)}`);
     }
+
+    // 同一笔 Allow 再换一张相同报价。不提交新交易，商户应在链下返回 402。
+    const accountBeforeReplay = BigInt(await guard.balanceOf(account.contractId));
+    const merchantBeforeReplay = BigInt(await guard.balanceOf(merchants.A));
+    const quoted = await fetch(`${baseUrl}/quote`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ job: "within-budget" }),
+    });
+    const second = await quoted.json();
+    const replayed = await fetch(`${baseUrl}/call`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        quoteId: second.id,
+        nonce: second.nonce,
+        txHash: cases[0].hash,
+      }),
+    });
+    const replayBody = await replayed.json();
+    const accountAfterReplay = BigInt(await guard.balanceOf(account.contractId));
+    const merchantAfterReplay = BigInt(await guard.balanceOf(merchants.A));
+    if (replayed.status !== 402 || replayBody.data != null) {
+      throw new Error(`重放没有被拒绝，状态 ${replayed.status}`);
+    }
+    if (replayBody.hash !== cases[0].hash) {
+      throw new Error("重放没有沿用原来的交易哈希");
+    }
+    if (accountAfterReplay !== accountBeforeReplay || merchantAfterReplay !== merchantBeforeReplay) {
+      throw new Error("重放改变了余额");
+    }
+    cases.replay = {
+      hash: cases[0].hash,
+      httpStatus: replayed.status,
+      newTx: false,
+      data: null,
+      message: replayBody.message,
+    };
+    console.log(`重放同一笔 Allow ${replayed.status}，没有新交易`);
   } finally {
     await new Promise((resolve) => merchantServer.close(resolve));
   }
@@ -368,7 +417,8 @@ async function main() {
       overBudget: cases[1].hash,
       notAllowlisted: cases[2].hash,
     },
-    cases,
+    cases: cases.slice(),
+    replay: cases.replay,
     chain: chain.rows.map((row) => ({
       seq: row.seq,
       decision: row.decision,

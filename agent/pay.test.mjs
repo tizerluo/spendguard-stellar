@@ -11,6 +11,9 @@ const merchants = {
   B: "GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
 };
 
+const POLICY = "CCO2FN7JRMOWI5S65KPF6P3NPNOXVNTKU6YAPBP5IMMO4DKHFXBADU2X";
+const ACCOUNT = "CCBOFQSHO6MIM2UAMN5ZQT4JSIJFI7QUJTGKULW7ARX5ZQAYZFRXW72U";
+
 test("链接指向测试网浏览器", () => {
   assert.equal(
     expertTx("ab".repeat(32)),
@@ -55,6 +58,8 @@ test("三笔都走 attempt，拒绝也提交，并且不直接转账", async () 
     port: 0,
     jobs: JOBS,
     merchants,
+    accountId: ACCOUNT,
+    policyId: POLICY,
     lookup: async (hash) => {
       const index = attempts.findIndex((row, i) => {
         const made = (i + 1).toString(16).padStart(2, "0").repeat(32).slice(0, 64);
@@ -68,6 +73,10 @@ test("三笔都走 attempt，拒绝也提交，并且不直接转账", async () 
         reason: job.expectReason,
         merchant: merchants[job.merchantKey],
         amount: `${job.amount}`,
+        policyOk: true,
+        topicOk: true,
+        policyId: POLICY,
+        account: ACCOUNT,
       };
     },
   });

@@ -2,35 +2,35 @@
   "network": "testnet",
   "rpc": "https://soroban-testnet.stellar.org",
   "mock": "本地 HTTP 商户。不收真实资金，也不上主网。链上真实的是 attempt、Decision，以及允许时的演示代币转账。",
-  "token": "CBJNLDF5DAMLOMZBVH4DPJ2W5CSBALQCS4ZRE6X4VRJZI5RUMG6YHGKP",
-  "policy": "CCO2FN7JRMOWI5S65KPF6P3NPNOXVNTKU6YAPBP5IMMO4DKHFXBADU2X",
-  "account": "CCBOFQSHO6MIM2UAMN5ZQT4JSIJFI7QUJTGKULW7ARX5ZQAYZFRXW72U",
-  "merchantA": "GAXNXQ3HEMNL4DZEDSB5R36J2U2AY2IGHQX3EN5WBSPRSOCGVQI5VJ4L",
-  "merchantB": "GDAFDD5QRIYMO34M7XJKFKWUSKB4TBZB2USMRRHXUWHDXV6TYPUV5T24",
-  "auditHead": "f9044dda4bd31ba60a60a614b95122bbadf41b920d52332031ab7ef2d368ede3",
+  "token": "CBN7MFX3UBAXMJ7KIGXQ7DA67XCORUTSQ5VVLWIKVTBPTL6CRJWEZWB3",
+  "policy": "CD7BNHJNT466BI5MIEQB3L7P64IVE4ZE5H26P64DHU7DEN7EKGLHMB4P",
+  "account": "CDX2WOYKPFUBLQ5VLWP6OOGTWUHZ5QT3PPF4SDR6X6XW452KLMHQO5KR",
+  "merchantA": "GCQIQ7ZCSUTJXQUXZMELSQDSONJNDUIUZJE565DDEFRKX2WRNODRUXQW",
+  "merchantB": "GBWAMEWTUSA46HUIMTAWK73OVPRFXDGF4R6RLLUPAOS3QUX45RSDKTTL",
+  "auditHead": "8adb10a9810dcd17ba32f2b707302b6584eb8e62de518d72c6b8ea68b8b7658d",
   "auditSeq": 3,
   "recompute": "pass",
   "transactions": {
-    "uploadToken": "a819b917c77c9d57fb3dfeb8223a2d71f8ef11268bbf659e8d5a04aab9a06bd2",
-    "uploadPolicy": "f6354368a221d4a388354a9da2456d98aa4b78f76387e4a1edec4c0658e486cb",
-    "uploadAccount": "246cc7d69335d31a3811288ea9930ad72104ae363e087bd2369ad505c107843a",
-    "deployToken": "b25f6d72b3e8c281ab5850a439e219aac7166564083379ac836b2206fb200f95",
-    "deployPolicy": "bf8ad5bbe69a8d5f1f3c11a0605d9da811eccdb018502034e0144dc9581a867d",
-    "deployAccount": "0f3eadb12b1d9faa63de2713156e35810189fd2a5f70764e92d5c50e7fe75d27",
-    "mint": "0dd483b1eb68550839ca4757cf809499dc6dd96c15add97efd77a0def2a64ec8",
-    "allowMerchantA": "4123be4f0a5e850ee4a9f56cd0a66956caded9ccda03531254ccb0ac0af6650c",
-    "withinBudget": "b512ac9cc69a951c8226a7a6fd871fff25d50628fdc9b0cf65e15b093e70071b",
-    "overBudget": "ce40ddf8e480b729ec2bb73e94df83a9c593194c4ebf92bc23a84ee57e780d1c",
-    "notAllowlisted": "7369dedb50c06918bc42028522c1be303649384e46822716a15b4010da0f1e3e"
+    "uploadToken": "e5a44e26f3771878f671546cff0acca3b1fb80aa547963ad8cd924236265c2c7",
+    "uploadPolicy": "8896326468e2be0a968bf9648b1c5aa954340e938197872d0caf0c9b96b1475a",
+    "uploadAccount": "fd78f6f84fa9f1c3935dcd2574185606294d99056beeb19578e40a6dddf6f690",
+    "deployToken": "8dcc575ced7216abd6f06717c172adebfd2762ec2bd67b2bf0bbe8cf72f78bc9",
+    "deployPolicy": "80bf2c97f0144e5670379cc5148049c2e831f4adbcf6073c6b859aac728d7819",
+    "deployAccount": "503b00640b54cabc57a77ef59924d0bde5d66e8559d2adaf16b0214845cfb93e",
+    "mint": "fca9f015951c8e733c1ef0c0000f31eb7dd309108918f0b8de5fb520f4941c49",
+    "allowMerchantA": "e04591957cbf5b2027c0f39b2ea6a03d7f7dc7064b5738f465c6ea73751e8be4",
+    "withinBudget": "e817b971f9dffc0c4e55fd54889317b6383ecd727ba99d21803625c71c36a698",
+    "overBudget": "2f1967bdc55c93b897a6d2547bb149f3197f30b4c7a8b43704b7ff36c00cee31",
+    "notAllowlisted": "651981963e1d331bdf110d3c02360226f03631879424224a063f75724bfdc04b"
   },
   "cases": [
     {
       "id": "within-budget",
       "title": "限额内",
-      "merchant": "GAXNXQ3HEMNL4DZEDSB5R36J2U2AY2IGHQX3EN5WBSPRSOCGVQI5VJ4L",
+      "merchant": "GCQIQ7ZCSUTJXQUXZMELSQDSONJNDUIUZJE565DDEFRKX2WRNODRUXQW",
       "amount": "4000000",
-      "hash": "b512ac9cc69a951c8226a7a6fd871fff25d50628fdc9b0cf65e15b093e70071b",
-      "ledger": 6257754,
+      "hash": "e817b971f9dffc0c4e55fd54889317b6383ecd727ba99d21803625c71c36a698",
+      "ledger": 6257901,
       "decision": 1,
       "reason": 0,
       "httpStatus": 200,
@@ -40,7 +40,7 @@
           "source": "local-mock",
           "item": "限额内报价"
         },
-        "hash": "b512ac9cc69a951c8226a7a6fd871fff25d50628fdc9b0cf65e15b093e70071b",
+        "hash": "e817b971f9dffc0c4e55fd54889317b6383ecd727ba99d21803625c71c36a698",
         "decision": 1,
         "reason": 0
       },
@@ -48,15 +48,15 @@
       "accountAfter": "46000000",
       "merchantBefore": "0",
       "merchantAfter": "4000000",
-      "link": "https://stellar.expert/explorer/testnet/tx/b512ac9cc69a951c8226a7a6fd871fff25d50628fdc9b0cf65e15b093e70071b"
+      "link": "https://stellar.expert/explorer/testnet/tx/e817b971f9dffc0c4e55fd54889317b6383ecd727ba99d21803625c71c36a698"
     },
     {
       "id": "over-budget",
       "title": "超出当日预算",
-      "merchant": "GAXNXQ3HEMNL4DZEDSB5R36J2U2AY2IGHQX3EN5WBSPRSOCGVQI5VJ4L",
+      "merchant": "GCQIQ7ZCSUTJXQUXZMELSQDSONJNDUIUZJE565DDEFRKX2WRNODRUXQW",
       "amount": "7000000",
-      "hash": "ce40ddf8e480b729ec2bb73e94df83a9c593194c4ebf92bc23a84ee57e780d1c",
-      "ledger": 6257755,
+      "hash": "2f1967bdc55c93b897a6d2547bb149f3197f30b4c7a8b43704b7ff36c00cee31",
+      "ledger": 6257902,
       "decision": 2,
       "reason": 5,
       "httpStatus": 402,
@@ -64,7 +64,7 @@
         "paid": false,
         "data": null,
         "message": "链上拒绝，不返回数据",
-        "hash": "ce40ddf8e480b729ec2bb73e94df83a9c593194c4ebf92bc23a84ee57e780d1c",
+        "hash": "2f1967bdc55c93b897a6d2547bb149f3197f30b4c7a8b43704b7ff36c00cee31",
         "decision": 2,
         "reason": 5
       },
@@ -72,15 +72,15 @@
       "accountAfter": "46000000",
       "merchantBefore": "4000000",
       "merchantAfter": "4000000",
-      "link": "https://stellar.expert/explorer/testnet/tx/ce40ddf8e480b729ec2bb73e94df83a9c593194c4ebf92bc23a84ee57e780d1c"
+      "link": "https://stellar.expert/explorer/testnet/tx/2f1967bdc55c93b897a6d2547bb149f3197f30b4c7a8b43704b7ff36c00cee31"
     },
     {
       "id": "not-allowlisted",
       "title": "商户不在白名单",
-      "merchant": "GDAFDD5QRIYMO34M7XJKFKWUSKB4TBZB2USMRRHXUWHDXV6TYPUV5T24",
+      "merchant": "GBWAMEWTUSA46HUIMTAWK73OVPRFXDGF4R6RLLUPAOS3QUX45RSDKTTL",
       "amount": "1000000",
-      "hash": "7369dedb50c06918bc42028522c1be303649384e46822716a15b4010da0f1e3e",
-      "ledger": 6257756,
+      "hash": "651981963e1d331bdf110d3c02360226f03631879424224a063f75724bfdc04b",
+      "ledger": 6257903,
       "decision": 2,
       "reason": 4,
       "httpStatus": 402,
@@ -88,7 +88,7 @@
         "paid": false,
         "data": null,
         "message": "链上拒绝，不返回数据",
-        "hash": "7369dedb50c06918bc42028522c1be303649384e46822716a15b4010da0f1e3e",
+        "hash": "651981963e1d331bdf110d3c02360226f03631879424224a063f75724bfdc04b",
         "decision": 2,
         "reason": 4
       },
@@ -96,9 +96,16 @@
       "accountAfter": "46000000",
       "merchantBefore": "0",
       "merchantAfter": "0",
-      "link": "https://stellar.expert/explorer/testnet/tx/7369dedb50c06918bc42028522c1be303649384e46822716a15b4010da0f1e3e"
+      "link": "https://stellar.expert/explorer/testnet/tx/651981963e1d331bdf110d3c02360226f03631879424224a063f75724bfdc04b"
     }
   ],
+  "replay": {
+    "hash": "e817b971f9dffc0c4e55fd54889317b6383ecd727ba99d21803625c71c36a698",
+    "httpStatus": 402,
+    "newTx": false,
+    "data": null,
+    "message": "这笔交易已经用过"
+  },
   "chain": [
     {
       "seq": 1,
@@ -106,8 +113,8 @@
       "reason": 0,
       "amount": "4000000",
       "spentAfter": "4000000",
-      "hash": "497f22dc3b8b7d7604a847a819704e55e87ccbec0616361de728186fb15d04b4",
-      "txHash": "b512ac9cc69a951c8226a7a6fd871fff25d50628fdc9b0cf65e15b093e70071b"
+      "hash": "ed8474f69757ba9f1d650bd59b4eb67cc994d9c82aafe515034fec12e7c2d76d",
+      "txHash": "e817b971f9dffc0c4e55fd54889317b6383ecd727ba99d21803625c71c36a698"
     },
     {
       "seq": 2,
@@ -115,8 +122,8 @@
       "reason": 5,
       "amount": "7000000",
       "spentAfter": "4000000",
-      "hash": "e90f4e56248d029fe9fb0fbfd19730cef43b5d3ef2bd55804539efe74b5ff197",
-      "txHash": "ce40ddf8e480b729ec2bb73e94df83a9c593194c4ebf92bc23a84ee57e780d1c"
+      "hash": "578a7a0e147f77558a824dc2d74ab7784188cf655612126898f11921d05d492d",
+      "txHash": "2f1967bdc55c93b897a6d2547bb149f3197f30b4c7a8b43704b7ff36c00cee31"
     },
     {
       "seq": 3,
@@ -124,8 +131,8 @@
       "reason": 4,
       "amount": "1000000",
       "spentAfter": "4000000",
-      "hash": "f9044dda4bd31ba60a60a614b95122bbadf41b920d52332031ab7ef2d368ede3",
-      "txHash": "7369dedb50c06918bc42028522c1be303649384e46822716a15b4010da0f1e3e"
+      "hash": "8adb10a9810dcd17ba32f2b707302b6584eb8e62de518d72c6b8ea68b8b7658d",
+      "txHash": "651981963e1d331bdf110d3c02360226f03631879424224a063f75724bfdc04b"
     }
   ]
 }

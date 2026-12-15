@@ -58,9 +58,9 @@ npm run demo
 npm run agent-demo
 ```
 
-这条命令部署合约，在本机启动模拟商户，让代理按顺序做三笔 `attempt`，然后重算哈希链。终端打印每笔交易的 stellar.expert 测试网链接。当场记录写在 gitignore 的 `testnet/agent-live.json`。
+这条命令部署合约，在本机启动模拟商户，让代理按顺序做三笔 `attempt`，再用同一笔 Allow 换第二份相同报价，然后重算哈希链。第二次报价在链下得到 402，不再提交新交易。终端打印每笔交易的 stellar.expert 测试网链接。当场记录写在 gitignore 的 `testnet/agent-live.json`。
 
-本地 API 商户是模拟：它跑在本机，不收真实资金，也不上主网。链上真实的是智能账户的 `attempt`（由代理密钥签名）、Decision 事件，以及仅在允许时发生的演示代币转账。超预算和名单外的请求会在链上留下拒绝事件，代币不转出，接口返回 402。代理不能绕过策略。
+本地 API 商户是模拟：它跑在本机，不收真实资金，也不上主网。链上真实的是智能账户的 `attempt`（由代理密钥签名）、Decision 事件，以及仅在允许时发生的演示代币转账。超预算和名单外的请求会在链上留下拒绝事件，代币不转出，接口返回 402。代理不能绕过策略。商户只接受这个策略合约发出的、主题为 `spendguard_v1` 和 `decision`、并且账户与报价一致的 Decision。用过的交易哈希不能再换一份数据。
 
 **x402 / MPP 这一轮跳过。** 没有探测 facilitator，没有发起 MPP charge，也没有用测试网 USDC 付过款。页面底部写了同一句话。不要把跳过读成已经完成。
 
@@ -112,19 +112,19 @@ npm run recompute testnet/rehearsal-page.json
 
 ### 代理调用本地商户
 
-下面这套是 `npm run agent-demo` 的一次干净运行。本地 API 商户是模拟。链上真实的是三笔 `attempt`、Decision 事件，以及限额内那一笔的演示代币转账。原始记录在 `testnet/agent-demo.json`。S1 在账本 6257754，时间是 **2026-12-15 UTC**。
+下面这套是 `npm run agent-demo` 的一次干净运行。本地 API 商户是模拟。链上真实的是三笔 `attempt`、Decision 事件，以及限额内那一笔的演示代币转账。原始记录在 `testnet/agent-demo.json`。S1 在账本 6257901，时间是 **2026-12-15 UTC**。
 
 | 项目 | 测试网标识 |
 | --- | --- |
-| 演示代币 | `CBJNLDF5DAMLOMZBVH4DPJ2W5CSBALQCS4ZRE6X4VRJZI5RUMG6YHGKP` |
-| 策略合约 | `CCO2FN7JRMOWI5S65KPF6P3NPNOXVNTKU6YAPBP5IMMO4DKHFXBADU2X` |
-| 智能账户 | `CCBOFQSHO6MIM2UAMN5ZQT4JSIJFI7QUJTGKULW7ARX5ZQAYZFRXW72U` |
-| 部署交易 | `0f3eadb12b1d9faa63de2713156e35810189fd2a5f70764e92d5c50e7fe75d27` |
-| 限额内 0.4，Allow，接口 200 | `b512ac9cc69a951c8226a7a6fd871fff25d50628fdc9b0cf65e15b093e70071b` |
-| 超预算 0.7，Deny reason 5，接口 402 | `ce40ddf8e480b729ec2bb73e94df83a9c593194c4ebf92bc23a84ee57e780d1c` |
-| 非白名单 0.1，Deny reason 4，接口 402 | `7369dedb50c06918bc42028522c1be303649384e46822716a15b4010da0f1e3e` |
+| 演示代币 | `CBN7MFX3UBAXMJ7KIGXQ7DA67XCORUTSQ5VVLWIKVTBPTL6CRJWEZWB3` |
+| 策略合约 | `CD7BNHJNT466BI5MIEQB3L7P64IVE4ZE5H26P64DHU7DEN7EKGLHMB4P` |
+| 智能账户 | `CDX2WOYKPFUBLQ5VLWP6OOGTWUHZ5QT3PPF4SDR6X6XW452KLMHQO5KR` |
+| 部署交易 | `503b00640b54cabc57a77ef59924d0bde5d66e8559d2adaf16b0214845cfb93e` |
+| 限额内 0.4，Allow，接口 200 | `e817b971f9dffc0c4e55fd54889317b6383ecd727ba99d21803625c71c36a698` |
+| 超预算 0.7，Deny reason 5，接口 402 | `2f1967bdc55c93b897a6d2547bb149f3197f30b4c7a8b43704b7ff36c00cee31` |
+| 非白名单 0.1，Deny reason 4，接口 402 | `651981963e1d331bdf110d3c02360226f03631879424224a063f75724bfdc04b` |
 
-限额内那一笔 `decision` 是 1，`reason` 是 0，账户余额从 `50000000` 减到 `46000000`，商户 A 收到 `4000000`，接口返回了模拟数据。后两笔 `decision` 是 2，余额没有变化，接口没有数据。三笔之后的链头是 `f9044dda4bd31ba60a60a614b95122bbadf41b920d52332031ab7ef2d368ede3`，序号是 3。
+限额内那一笔 `decision` 是 1，`reason` 是 0，账户余额从 `50000000` 减到 `46000000`，商户 A 收到 `4000000`，接口返回了模拟数据。后两笔 `decision` 是 2，余额没有变化，接口没有数据。三笔之后的链头是 `8adb10a9810dcd17ba32f2b707302b6584eb8e62de518d72c6b8ea68b8b7658d`，序号是 3。把同一笔 Allow 再交给第二份相同报价时，商户返回 402，消息是「这笔交易已经用过」。没有新的链上交易，余额也不变。
 
 ```bash
 npm run recompute testnet/agent-demo.json
@@ -210,9 +210,9 @@ The rule-based agent has its own command. Each run uses a new testnet fee accoun
 npm run agent-demo
 ```
 
-The command deploys the contracts, starts the local mock merchant, has the agent submit three `attempt` calls in order, then recomputes the hash chain. The terminal prints a stellar.expert testnet link for each transaction. The live record is the gitignored `testnet/agent-live.json`.
+The command deploys the contracts, starts the local mock merchant, has the agent submit three `attempt` calls in order, then offers the same Allow hash for a second identical quote, and recomputes the hash chain. That second quote is refused off-chain with 402, and no new transaction is submitted. The terminal prints a stellar.expert testnet link for each transaction. The live record is the gitignored `testnet/agent-live.json`.
 
-The API merchant is a local mock. It does not take real funds and it is not on mainnet. What is real on-chain is the smart account `attempt` signed by the agent key, the Decision events, and the demo-token transfer that happens only when the payment is allowed. An over-budget or non-allowlisted request still leaves a deny event on-chain, moves no tokens, and the API returns 402. The agent cannot bypass the policy.
+The API merchant is a local mock. It does not take real funds and it is not on mainnet. What is real on-chain is the smart account `attempt` signed by the agent key, the Decision events, and the demo-token transfer that happens only when the payment is allowed. An over-budget or non-allowlisted request still leaves a deny event on-chain, moves no tokens, and the API returns 402. The agent cannot bypass the policy. The merchant accepts a Decision only when this policy contract emitted it, the topics are `spendguard_v1` and `decision`, and the account matches the quote. A transaction hash that already paid cannot buy the data again.
 
 **x402 / MPP is skipped this round.** There was no facilitator probe, no MPP charge, and no testnet USDC payment. The page says the same thing. Skipping it is not the same as finishing it.
 
@@ -264,19 +264,19 @@ The script uses the contract ids in that file and reads events from the deploy t
 
 ### Agent calls to the local merchant
 
-This account is one clean `npm run agent-demo` run. The API merchant is a local mock. What is real on-chain is the three `attempt` calls, the Decision events, and the demo-token transfer on the in-budget payment. The raw record is `testnet/agent-demo.json`. S1 is ledger 6257754, on **2026-12-15 UTC**.
+This account is one clean `npm run agent-demo` run. The API merchant is a local mock. What is real on-chain is the three `attempt` calls, the Decision events, and the demo-token transfer on the in-budget payment. The raw record is `testnet/agent-demo.json`. S1 is ledger 6257901, on **2026-12-15 UTC**.
 
 | Item | Testnet id |
 | --- | --- |
-| Demo token | `CBJNLDF5DAMLOMZBVH4DPJ2W5CSBALQCS4ZRE6X4VRJZI5RUMG6YHGKP` |
-| Policy contract | `CCO2FN7JRMOWI5S65KPF6P3NPNOXVNTKU6YAPBP5IMMO4DKHFXBADU2X` |
-| Smart account | `CCBOFQSHO6MIM2UAMN5ZQT4JSIJFI7QUJTGKULW7ARX5ZQAYZFRXW72U` |
-| Deploy transaction | `0f3eadb12b1d9faa63de2713156e35810189fd2a5f70764e92d5c50e7fe75d27` |
-| Within budget 0.4, Allow, HTTP 200 | `b512ac9cc69a951c8226a7a6fd871fff25d50628fdc9b0cf65e15b093e70071b` |
-| Over budget 0.7, Deny reason 5, HTTP 402 | `ce40ddf8e480b729ec2bb73e94df83a9c593194c4ebf92bc23a84ee57e780d1c` |
-| Not allowlisted 0.1, Deny reason 4, HTTP 402 | `7369dedb50c06918bc42028522c1be303649384e46822716a15b4010da0f1e3e` |
+| Demo token | `CBN7MFX3UBAXMJ7KIGXQ7DA67XCORUTSQ5VVLWIKVTBPTL6CRJWEZWB3` |
+| Policy contract | `CD7BNHJNT466BI5MIEQB3L7P64IVE4ZE5H26P64DHU7DEN7EKGLHMB4P` |
+| Smart account | `CDX2WOYKPFUBLQ5VLWP6OOGTWUHZ5QT3PPF4SDR6X6XW452KLMHQO5KR` |
+| Deploy transaction | `503b00640b54cabc57a77ef59924d0bde5d66e8559d2adaf16b0214845cfb93e` |
+| Within budget 0.4, Allow, HTTP 200 | `e817b971f9dffc0c4e55fd54889317b6383ecd727ba99d21803625c71c36a698` |
+| Over budget 0.7, Deny reason 5, HTTP 402 | `2f1967bdc55c93b897a6d2547bb149f3197f30b4c7a8b43704b7ff36c00cee31` |
+| Not allowlisted 0.1, Deny reason 4, HTTP 402 | `651981963e1d331bdf110d3c02360226f03631879424224a063f75724bfdc04b` |
 
-The in-budget payment has `decision` 1 and `reason` 0. The account balance moved from `50000000` to `46000000`, merchant A received `4000000`, and the API returned the mock payload. The other two have `decision` 2, the balances did not change, and the API returned no data. After the three payments the chain head is `f9044dda4bd31ba60a60a614b95122bbadf41b920d52332031ab7ef2d368ede3` and the sequence is 3.
+The in-budget payment has `decision` 1 and `reason` 0. The account balance moved from `50000000` to `46000000`, merchant A received `4000000`, and the API returned the mock payload. The other two have `decision` 2, the balances did not change, and the API returned no data. After the three payments the chain head is `8adb10a9810dcd17ba32f2b707302b6584eb8e62de518d72c6b8ea68b8b7658d` and the sequence is 3. Offering that same Allow hash for a second identical quote returns 402 with the message that the transaction was already used. There is no new on-chain transaction, and the balances stay the same.
 
 ```bash
 npm run recompute testnet/agent-demo.json

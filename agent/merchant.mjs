@@ -1,6 +1,8 @@
 // 本机的按次付费商户。它不是链上合约，也不收主网资产。
-// 只有查到一笔已入账、decision 为允许、且商户和金额都与报价一致的 attempt，才返回数据。
+// 放行前要核对：事件来自这个策略合约，主题是 spendguard_v1 decision，账户与报价一致，
+// 商户和金额也与报价一致。同一笔交易哈希只用一次。
 
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 
 /**
@@ -22,6 +24,13 @@ export function fulfill(quote, chain) {
   if (!quote) return refused("没有这笔报价");
   if (!chain?.included || typeof chain.hash !== "string" || chain.hash.length === 0) {
     return refused("没有链上付款");
+  }
+  // 只认这个策略合约发出的 Decision。相似字段来自别的合约时，不能放行。
+  if (chain.policyOk !== true || chain.topicOk !== true || chain.policyId !== quote.policy) {
+    return refused("事件不是这个策略合约的 Decision");
+  }
+  if (!quote.account || chain.account !== quote.account) {
+    return refused("事件不属于这个账户");
   }
   if (Number(chain.decision) !== 1) return refused("链上拒绝，不返回数据");
   if (chain.merchant !== quote.merchant) return refused("付款商户和报价不一致");
@@ -67,22 +76,28 @@ function sendJson(res, status, body) {
   res.end(raw);
 }
 
+function issueQuote(job, merchants, accountId, policyId) {
+  return {
+    id: randomBytes(16).toString("hex"),
+    nonce: randomBytes(16).toString("hex"),
+    job: job.id,
+    merchant: merchants[job.merchantKey],
+    amount: job.amount,
+    account: accountId,
+    policy: policyId,
+    payload: job.payload,
+  };
+}
+
 /**
  * 启动本地商户。lookup 负责按交易哈希读取链上结果，调用方不能把决策直接塞进请求。
+ * 每张报价带一次性口令。成功放行过的交易哈希记在集合里，再次使用直接 402。
  * 返回的 server 已经在监听。
  */
-export function startMerchant({ port = 0, jobs, merchants, lookup }) {
-  const quotes = new Map(
-    jobs.map((job) => [
-      job.id,
-      {
-        id: job.id,
-        merchant: merchants[job.merchantKey],
-        amount: job.amount,
-        payload: job.payload,
-      },
-    ]),
-  );
+export function startMerchant({ port = 0, jobs, merchants, lookup, accountId, policyId }) {
+  const byJob = new Map(jobs.map((job) => [job.id, job]));
+  const quotes = new Map();
+  const used = new Set();
   const server = createServer(async (req, res) => {
     const url = new URL(req.url || "/", "http://127.0.0.1");
     try {
@@ -90,11 +105,47 @@ export function startMerchant({ port = 0, jobs, merchants, lookup }) {
         sendJson(res, 200, { ok: true, mock: true });
         return;
       }
+      if (req.method === "POST" && url.pathname === "/quote") {
+        const body = await readBody(req);
+        const job = byJob.get(body.job);
+        if (!job) {
+          sendJson(res, 402, { paid: false, data: null, message: "没有这笔报价" });
+          return;
+        }
+        const quote = issueQuote(job, merchants, accountId, policyId);
+        quotes.set(quote.id, quote);
+        sendJson(res, 200, {
+          id: quote.id,
+          nonce: quote.nonce,
+          job: quote.job,
+          merchant: quote.merchant,
+          amount: `${quote.amount}`,
+        });
+        return;
+      }
       if (req.method === "POST" && url.pathname === "/call") {
         const body = await readBody(req);
-        const quote = quotes.get(body.job);
+        const quote = quotes.get(body.quoteId);
+        if (!quote || body.nonce !== quote.nonce) {
+          sendJson(res, 402, { paid: false, data: null, message: "报价口令不对" });
+          return;
+        }
+        // 重放同一笔 Allow 不再查链，也不再放行。
+        if (typeof body.txHash === "string" && used.has(body.txHash)) {
+          sendJson(res, 402, {
+            paid: false,
+            data: null,
+            hash: body.txHash,
+            message: "这笔交易已经用过",
+          });
+          return;
+        }
         const chain = await lookup(body.txHash);
         const outcome = fulfill(quote, chain);
+        if (outcome.status === 200) {
+          used.add(chain.hash);
+          quotes.delete(quote.id);
+        }
         sendJson(res, outcome.status, outcome.body);
         return;
       }
