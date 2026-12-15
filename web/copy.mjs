@@ -108,6 +108,37 @@ export function recomputeVerdict({ storedSeq, storedHead, events }) {
   return { ok: true, fresh: false, text: "重算通过" };
 }
 
+/** 三个支付按钮的顺序。后一笔要等前一笔入账。 */
+export const PAY_ORDER = ["s1", "s2", "s3"];
+
+/**
+ * 已入账的场景名。收回不占这个顺序。
+ * 只有前一笔在名单里，当前按钮才能点。
+ */
+export function sceneUnlocked(scene, landed) {
+  if (scene === "recover") return true;
+  const index = PAY_ORDER.indexOf(scene);
+  if (index < 0) return false;
+  if (index === 0) return true;
+  const done = new Set(Array.isArray(landed) ? landed : []);
+  return done.has(PAY_ORDER[index - 1]);
+}
+
+/**
+ * 链上事件按出现顺序对应 S1、S2、S3。
+ * 所有者收回（decision 3）不占这三个位置。
+ */
+export function scenesFromEvents(events) {
+  let index = 0;
+  return (Array.isArray(events) ? events : []).map((row) => {
+    if (Number(row?.decision) === 3) return "";
+    if (index >= PAY_ORDER.length) return "";
+    const scene = PAY_ORDER[index];
+    index += 1;
+    return scene;
+  });
+}
+
 /** 链头的前 8 字节，用 16 个十六进制字符表示。 */
 export function headPreview(hex) {
   if (typeof hex !== "string" || hex.length < 16) return "—";

@@ -129,13 +129,31 @@ function readRecord(recordPath) {
   }
 }
 
+/** 已提交的测试网记录只能读，不能被当场演示改写。 */
+export function assertLiveRecordPath(recordPath) {
+  const normalized = String(recordPath || "").replaceAll("\\", "/");
+  const frozen = ["day16-results.json", "day18-results.json", "day19-page.json"];
+  if (frozen.some((name) => normalized.endsWith(`/${name}`) || normalized === name)) {
+    throw new Error("不能写入已提交的测试网记录");
+  }
+}
+
+/** 只有记录里的账户和当前账户相同，才沿用里面的支付。 */
+export function paymentsForAccount(record, accountId) {
+  if (!record || !accountId || record.account !== accountId) return [];
+  return Array.isArray(record.payments) ? record.payments : [];
+}
+
 function writeRecord(recordPath, meta, payments) {
   if (!recordPath) return;
+  assertLiveRecordPath(recordPath);
   mkdirSync(dirname(recordPath), { recursive: true });
   const current = readRecord(recordPath);
+  const sameAccount = !current.account || !meta.account || current.account === meta.account;
+  const base = sameAccount ? current : {};
   writeFileSync(
     recordPath,
-    `${JSON.stringify({ ...current, ...meta, payments }, null, 2)}\n`,
+    `${JSON.stringify({ ...base, ...meta, payments }, null, 2)}\n`,
   );
 }
 
@@ -144,8 +162,9 @@ function writeRecord(recordPath, meta, payments) {
  * 返回已经在监听的 server。调用方不要 unref，这样进程会留着。
  */
 export function startServer({ guard, merchants, port, recordPath, meta = {} }) {
+  if (recordPath) assertLiveRecordPath(recordPath);
   const existing = readRecord(recordPath);
-  const payments = Array.isArray(existing.payments) ? existing.payments : [];
+  const payments = paymentsForAccount(existing, meta.account);
   let paying = false;
   if (recordPath && Object.keys(existing).length === 0) {
     writeRecord(recordPath, meta, payments);

@@ -92,6 +92,10 @@ impl Token {
         if amount <= 0 {
             soroban_sdk::panic_with_error!(&env, SpendGuardError::InvalidAmount);
         }
+        // 自己转给自己时，减完再加会写回原来的余额加金额，等于增发。这里直接返回。
+        if from == to {
+            return;
+        }
         let from_balance = balance_of(&env, &from);
         let to_balance = balance_of(&env, &to);
         // 余额不够就回滚。这不是预算拒绝，不写 Decision 事件。

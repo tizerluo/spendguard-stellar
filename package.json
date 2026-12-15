@@ -1,6 +1,7 @@
 {
   "name": "spendguard-stellar",
   "private": true,
+  "license": "MIT",
   "version": "0.1.0",
   "description": "SpendGuard for Stellar testnet. An agent key can attempt payments inside a daily budget and merchant allowlist.",
   "engines": {

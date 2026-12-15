@@ -7,6 +7,8 @@ import {
   nextHash,
   payNotice,
   recomputeVerdict,
+  sceneUnlocked,
+  scenesFromEvents,
 } from "./copy.mjs";
 
 const buttons = [...document.querySelectorAll("button[data-scene]")];
@@ -28,9 +30,17 @@ let allowlistEmpty = true;
 let lastHash = "";
 let payments = [];
 
+function landedScenes() {
+  return payments.filter((payment) => payment.hash && payment.scene).map((payment) => payment.scene);
+}
+
 function setBusy(busy) {
   pending = busy;
-  for (const button of buttons) button.disabled = busy;
+  const landed = landedScenes();
+  for (const button of buttons) {
+    const scene = button.dataset.scene;
+    button.disabled = busy || !sceneUnlocked(scene, landed);
+  }
 }
 
 function showNotice(text) {
@@ -154,7 +164,9 @@ async function refresh() {
   }
   const feed = await eventsResponse.json();
   if (Array.isArray(feed.events) && feed.events.length > 0) {
-    payments = feed.events.map((row) => ({
+    const scenes = scenesFromEvents(feed.events);
+    payments = feed.events.map((row, index) => ({
+      scene: scenes[index],
       label: eventLabel(row),
       hash: row.txHash,
       decision: row.decision,

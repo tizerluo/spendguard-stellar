@@ -18,23 +18,33 @@ SpendGuard 是 Stellar 测试网上的一个智能账户。用户把每日预算
 
 - 设计说明写在分支 `design/spendguard-plan` 的提交 `6d4d037`（2026-12-13），文件在 `docs/design/`。内容包括架构、合约接口、演示脚本、日程、README 大纲、风险和测试计划。
 - 仓库默认分支 `main` 当时只有空的初始提交 `ded586c`（2026-12-13），**不包含**那份设计提交。本工作分支从 `main` 拉出，没有合并、变基或摘取设计分支的提交，因此 `6d4d037` 不是本分支的祖先。
-- 本分支的第一笔提交 `fc2e3051f56f39fd32f90ff6df2fa4a077fbd714` 发生在 **2026-12-15 04:07:57 UTC**，只是把那些设计文本复制进 `docs/design/`。复制发生在窗口开始之后。
+- 本分支的第一笔提交 `fc2e3051f56f39fd32f90ff6df2fa4a077fbd714` 发生在 **2026-12-15 04:07:57 UTC**。它包含 `docs/design/` 里的设计文档，以及 `rust-toolchain.toml`、`.gitignore`、`.env.example`。里面没有合约代码。复制发生在窗口开始之后。
 - 合约、客户端、测试和 `package.json` 都写在这第一笔提交之后，也就是窗口之内。窗口开始之前，本分支没有合约、客户端、前端或包文件。
+
+设计笔记在提交窗口开放前起草，全部代码在窗口内编写。
 
 ### 如何运行
 
 需要：
 
-- Rust 与 Cargo。`soroban-sdk` 30.0.0 要求至少 1.91.0。Stellar CLI 30.0.1 拒绝用 1.91.0 编译合约，所以本仓库把工具链钉在 **1.92.0**，目标 `wasm32v1-none`。
-- Stellar CLI 30.0.1
+- Rust 与 Cargo。`soroban-sdk` 30.0.0 要求至少 1.91.0。Stellar CLI 30.0.1 拒绝用 1.91.0 编译合约，所以本仓库用 `rust-toolchain.toml` 把工具链钉在 **1.92.0**，目标 `wasm32v1-none`。进入仓库后，rustup 会按这个文件选择编译器。
+- Stellar CLI 30.0.1。从发行包 `stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz` 解压出 `stellar`，放进 `PATH`。
 - Node.js 22.20 或更新
 - 能访问 Stellar 测试网的网络
 
 不需要 Docker，不需要主网账户。
 
-然后在仓库根目录执行：
+在仓库根目录先安装依赖，再启动演示：
 
 ```bash
+curl -fsSL -o stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz \
+  https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+tar -xzf stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+mkdir -p "$HOME/.local/bin"
+install -m 755 stellar "$HOME/.local/bin/stellar"
+export PATH="$HOME/.local/bin:$PATH"
+
+npm install
 npm run demo
 ```
 
@@ -73,7 +83,7 @@ npm run demo
 | 演示代币 | `CCGORJI3CGKTK6JYHLANKBZP5TEL7V44UF47IURLR733YH7N3XN6OA6R` |
 | 策略合约 | `CBDHXOJQJUGZDZR77P5LUMO3ZWRNMAWBGM2LPPMCEE7SXPWFGQOJP34G` |
 | 智能账户 | `CB65JYJJAF5VZ35CK7CKZM5R4ZVUCU5TFFC7YNSODLYPXDV65633JPGO` |
-| 部署账户 | `90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14` |
+| 部署交易 | `90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14` |
 | S1 限额内 0.4，Allow | `1db40da6adec253036e98666540ee7c9bc18cafb279102d694cf5f25d34c25fc` |
 | S2 超预算 0.7，Deny reason 5 | `bbe81c734ab7a6fe96f1992ee2e324faf65418f8748a3d76fd157533b4184e47` |
 | S3 非白名单 0.1，Deny reason 4 | `1473ba14d144da8062ba1df686085bcf303b465ba34d8946bdc9d7f680c4e5e8` |
@@ -82,9 +92,19 @@ S1 的 `decision` 是 1，`reason` 是 0，`spent_after` 是 `4000000`。S2 的 
 
 核对空白名单时，所有者先把商户 A 移出（`4b1fd7de1849b55cbe0266fbb79232688a540751e4ee780921696183dec442d4`），页面显示「还没有商户」。再点 0.4，交易 `3609cddf84260e3a2f26a7fa9e59f80a9ae3ccae2033a11cc28e28eb03f16f13` 入账，`decision` 2，`reason` 4，余额和已花金额都没变。这条之后链序号是 4，链头是 `8d53f95d0802587b8412f3d9a7134a76ea332a3957968d22a36e2ed808726ae8`。
 
-12 月 18 日门槛的另一套账户仍在 `testnet/day18-results.json`。那三笔的哈希是 S1 `78af81dabe30c214bb766020b3eec97adda972450eb649d774f83457e4c9e19c`、S2 `a5f4d74cd1676e35f87343f2fede5232f84098429d9cf4d80146473ae5bde09c`、S3 `49e2aefa437826d3ace523564de500c43836bc5a4668e0c04d6bf4bcc76d3860`。三笔之后的链头是 `29e3b8fa43cf0b7a44c0db0ae036aee03d28ef7b71b0884294edee1981fc75da`。
+交易在浏览器里的地址是 `https://stellar.expert/explorer/testnet/tx/<HASH>`。合约是 `https://stellar.expert/explorer/testnet/contract/<CONTRACT_ID>`。把尖括号里的占位换成上表的哈希或合约号。
 
-12 月 18 日那套账户接着做了两笔核对：所有者收回 `1000000` 到不在白名单的地址（`d8ab36ea546f9b9a83dcde5252756507b512dfca2f72b62fc47f30976652cdfa`），代理再付剩余的 `6000000`（`f1b03e7f32873ffe13ff9fac05d853ccd5bb90eefafd1551f174f8d20e62afb8`）。收回不增加 `spent`。含这两笔之后链序号是 5，重算仍然通过，链头是 `b898d091ceda8d27d5ddd076df7e8fe2ed3babc896cabf1197656c1c4918bb04`。
+核对这一节 day19 页面记录的链头：
+
+```bash
+npm run recompute testnet/day19-page.json
+```
+
+这条命令改用该文件里的合约地址，并从部署交易或 S1 的账本往回读取事件。通过时，重算出的链头等于文件里三笔之后的链头 `23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e`。
+
+更早的 day18 记录在 `testnet/day18-results.json`。这些交易的账本时间是 **2026-12-15 UTC**（S1 在账本 6257123，关闭时间 2026-12-15 04:34:28 UTC）。那三笔的哈希是 S1 `78af81dabe30c214bb766020b3eec97adda972450eb649d774f83457e4c9e19c`、S2 `a5f4d74cd1676e35f87343f2fede5232f84098429d9cf4d80146473ae5bde09c`、S3 `49e2aefa437826d3ace523564de500c43836bc5a4668e0c04d6bf4bcc76d3860`。三笔之后的链头是 `29e3b8fa43cf0b7a44c0db0ae036aee03d28ef7b71b0884294edee1981fc75da`。
+
+day18 记录接着做了两笔核对：所有者收回 `1000000` 到不在白名单的地址（`d8ab36ea546f9b9a83dcde5252756507b512dfca2f72b62fc47f30976652cdfa`），代理再付剩余的 `6000000`（`f1b03e7f32873ffe13ff9fac05d853ccd5bb90eefafd1551f174f8d20e62afb8`）。收回不增加 `spent`。含这两笔之后链序号是 5，重算仍然通过，链头是 `b898d091ceda8d27d5ddd076df7e8fe2ed3babc896cabf1197656c1c4918bb04`。
 
 更早一套账户的记录在 `testnet/day16-results.json`。那三笔的哈希是 S1 `3e98a3d7ec9f57d07f9df7d0fe725577e7482695645a4944f3e20aa04c3dc142`、S2 `fb694fe81879a04cca2f19306d18bb46d3a9751f9c87e8888582de35ace36bb8`、S3 `74276be0f6389b574d2fd4f6755fe0d376610f116a7e7b65d8586f65830465e0`。用 `getEvents` 重算后，链头仍是 `d56a3e0e62f286b7fdbd5008809d4325560635de7ebfec3beccb77f5cd1419cb`。
 
@@ -112,23 +132,33 @@ The submission window starts at **2026-12-14 16:00 UTC**. Design work from befor
 
 - The design notes live on branch `design/spendguard-plan` in commit `6d4d037` (2026-12-13), under `docs/design/`. They cover architecture, the contract interface, the demo script, the schedule, this outline, risks, and the test plan.
 - The default branch `main` then contained only the empty initial commit `ded586c` (2026-12-13). It does **not** contain that design commit. This working branch starts from `main`. It does not merge, rebase, or cherry-pick the design branch, so `6d4d037` is not an ancestor.
-- The first commit on this branch, `fc2e3051f56f39fd32f90ff6df2fa4a077fbd714`, is **2026-12-15 04:07:57 UTC**. It only copies that design text into `docs/design/`. The copy is after the window opened.
+- The first commit on this branch, `fc2e3051f56f39fd32f90ff6df2fa4a077fbd714`, is **2026-12-15 04:07:57 UTC**. It contains the design docs under `docs/design/`, plus `rust-toolchain.toml`, `.gitignore`, and `.env.example`. It contains no contract code. The copy is after the window opened.
 - Contracts, the client, tests, and `package.json` were written after that first commit, inside the window. Before the window, this branch had no contracts, client, frontend, or package files.
+
+Design notes were drafted before the submission window opened; all code was written inside the window.
 
 ### How to run
 
 Install:
 
-- Rust and Cargo. `soroban-sdk` 30.0.0 requires at least 1.91.0. Stellar CLI 30.0.1 refuses to compile contracts with 1.91.0, so this repo pins **1.92.0** and target `wasm32v1-none`.
-- Stellar CLI 30.0.1
+- Rust and Cargo. `soroban-sdk` 30.0.0 requires at least 1.91.0. Stellar CLI 30.0.1 refuses to compile contracts with 1.91.0, so `rust-toolchain.toml` pins **1.92.0** and target `wasm32v1-none`. rustup selects that compiler when you enter the repository.
+- Stellar CLI 30.0.1. Unpack `stellar` from the release tarball `stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz` and put it on `PATH`.
 - Node.js 22.20 or newer
 - Network access to Stellar testnet
 
 Docker is not required. A mainnet account is not required.
 
-Then run this from the repository root:
+From the repository root, install dependencies, then start the demo:
 
 ```bash
+curl -fsSL -o stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz \
+  https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+tar -xzf stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+mkdir -p "$HOME/.local/bin"
+install -m 755 stellar "$HOME/.local/bin/stellar"
+export PATH="$HOME/.local/bin:$PATH"
+
+npm install
 npm run demo
 ```
 
@@ -167,7 +197,7 @@ This account is the one opened by the demo page. Spent was 0 and the audit seque
 | Demo token | `CCGORJI3CGKTK6JYHLANKBZP5TEL7V44UF47IURLR733YH7N3XN6OA6R` |
 | Policy contract | `CBDHXOJQJUGZDZR77P5LUMO3ZWRNMAWBGM2LPPMCEE7SXPWFGQOJP34G` |
 | Smart account | `CB65JYJJAF5VZ35CK7CKZM5R4ZVUCU5TFFC7YNSODLYPXDV65633JPGO` |
-| Deploy account | `90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14` |
+| Deploy transaction | `90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14` |
 | S1 in-budget 0.4, Allow | `1db40da6adec253036e98666540ee7c9bc18cafb279102d694cf5f25d34c25fc` |
 | S2 over budget 0.7, Deny reason 5 | `bbe81c734ab7a6fe96f1992ee2e324faf65418f8748a3d76fd157533b4184e47` |
 | S3 non-allowlisted 0.1, Deny reason 4 | `1473ba14d144da8062ba1df686085bcf303b465ba34d8946bdc9d7f680c4e5e8` |
@@ -176,9 +206,19 @@ S1 has `decision` 1, `reason` 0, and `spent_after` `4000000`. S2 has `decision` 
 
 For the empty-allowlist check, the owner revoked merchant A (`4b1fd7de1849b55cbe0266fbb79232688a540751e4ee780921696183dec442d4`). The page said "还没有商户". Clicking 0.4 again included `3609cddf84260e3a2f26a7fa9e59f80a9ae3ccae2033a11cc28e28eb03f16f13` with `decision` 2 and `reason` 4. Balances and spent did not change. The sequence is then 4 and the head is `8d53f95d0802587b8412f3d9a7134a76ea332a3957968d22a36e2ed808726ae8`.
 
-The 12-18 gate account remains in `testnet/day18-results.json`. Its hashes are S1 `78af81dabe30c214bb766020b3eec97adda972450eb649d774f83457e4c9e19c`, S2 `a5f4d74cd1676e35f87343f2fede5232f84098429d9cf4d80146473ae5bde09c`, and S3 `49e2aefa437826d3ace523564de500c43836bc5a4668e0c04d6bf4bcc76d3860`. After those three the head is `29e3b8fa43cf0b7a44c0db0ae036aee03d28ef7b71b0884294edee1981fc75da`.
+A transaction link looks like `https://stellar.expert/explorer/testnet/tx/<HASH>`. A contract link looks like `https://stellar.expert/explorer/testnet/contract/<CONTRACT_ID>`. Replace the placeholder with a hash or contract id from the table.
 
-That 12-18 account then recovered `1000000` to a non-allowlisted address (`d8ab36ea546f9b9a83dcde5252756507b512dfca2f72b62fc47f30976652cdfa`) and the agent paid the remaining `6000000` (`f1b03e7f32873ffe13ff9fac05d853ccd5bb90eefafd1551f174f8d20e62afb8`). Recovery did not increase `spent`. With those two included, the sequence is 5, the recompute still passes, and the head is `b898d091ceda8d27d5ddd076df7e8fe2ed3babc896cabf1197656c1c4918bb04`.
+Check the day19 page-run chain head printed in this section:
+
+```bash
+npm run recompute testnet/day19-page.json
+```
+
+The script uses the contract ids in that file and reads events from the deploy transaction or from S1's ledger. When it passes, the recomputed head is the head after the three payments, `23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e`.
+
+An earlier day18 record is in `testnet/day18-results.json`. Those transactions closed on **2026-12-15 UTC** (S1 is ledger 6257123, closed at 2026-12-15 04:34:28 UTC). Its hashes are S1 `78af81dabe30c214bb766020b3eec97adda972450eb649d774f83457e4c9e19c`, S2 `a5f4d74cd1676e35f87343f2fede5232f84098429d9cf4d80146473ae5bde09c`, and S3 `49e2aefa437826d3ace523564de500c43836bc5a4668e0c04d6bf4bcc76d3860`. After those three the head is `29e3b8fa43cf0b7a44c0db0ae036aee03d28ef7b71b0884294edee1981fc75da`.
+
+That day18 record then recovered `1000000` to a non-allowlisted address (`d8ab36ea546f9b9a83dcde5252756507b512dfca2f72b62fc47f30976652cdfa`) and the agent paid the remaining `6000000` (`f1b03e7f32873ffe13ff9fac05d853ccd5bb90eefafd1551f174f8d20e62afb8`). Recovery did not increase `spent`. With those two included, the sequence is 5, the recompute still passes, and the head is `b898d091ceda8d27d5ddd076df7e8fe2ed3babc896cabf1197656c1c4918bb04`.
 
 An earlier account is recorded in `testnet/day16-results.json`. Its hashes are S1 `3e98a3d7ec9f57d07f9df7d0fe725577e7482695645a4944f3e20aa04c3dc142`, S2 `fb694fe81879a04cca2f19306d18bb46d3a9751f9c87e8888582de35ace36bb8`, and S3 `74276be0f6389b574d2fd4f6755fe0d376610f116a7e7b65d8586f65830465e0`. Recomputing those events still yields head `d56a3e0e62f286b7fdbd5008809d4325560635de7ebfec3beccb77f5cd1419cb`.
 

@@ -1,0 +1,14 @@
+title = "SpendGuard"
+
+[extend]
+useDefault = true
+
+# 测试网合约地址（C/G 开头的 strkey）和 64 位交易哈希是公开标识，不是密钥。
+# 不把 .env 放进允许名单。
+[[allowlists]]
+description = "公开的测试网合约地址和交易哈希"
+regexTarget = "line"
+regexes = [
+  '''[CG][A-Z2-7]{55}''',
+  '''(?i)\b[a-f0-9]{64}\b''',
+]

@@ -14,6 +14,10 @@ use spendguard_common::{
     ContextRule, SignerSig, SpendGuardError, SpendGuardParams, DECISION_ALLOW,
 };
 
+// 大约 30 天 / 60 天的账本寿命。只延长实例存储，不当成预算窗口。
+const TTL_THRESHOLD: u32 = 518_400;
+const TTL_EXTEND: u32 = 1_036_800;
+
 /// 账户实例里只放身份、代币、策略和重入锁。上限存在策略合约里。
 #[contracttype]
 #[derive(Clone)]
@@ -87,6 +91,7 @@ impl SpendGuardAccount {
             &ContextRule { id: 0 },
             &account,
         );
+        bump_instance(&env);
     }
 
     /// 代理或所有者发起的一次支付尝试。
@@ -109,6 +114,7 @@ impl SpendGuardAccount {
             TokenClient::new(&env, &token).transfer(&account, &merchant, &amount);
         }
         leave(&env);
+        bump_instance(&env);
         decision
     }
 
@@ -126,6 +132,7 @@ impl SpendGuardAccount {
         let token: Address = env.storage().instance().get(&AccountKey::Token).unwrap();
         TokenClient::new(&env, &token).transfer(&account, &to, &amount);
         leave(&env);
+        bump_instance(&env);
     }
 
     /// 仅所有者。转调策略合约上的同名函数。
@@ -134,6 +141,7 @@ impl SpendGuardAccount {
         account.require_auth();
         let policy: Address = env.storage().instance().get(&AccountKey::Policy).unwrap();
         PolicyClient::new(&env, &policy).set_daily_budget(&account, &daily_limit);
+        bump_instance(&env);
     }
 
     /// 仅所有者。把商户加入白名单。
@@ -142,6 +150,7 @@ impl SpendGuardAccount {
         account.require_auth();
         let policy: Address = env.storage().instance().get(&AccountKey::Policy).unwrap();
         PolicyClient::new(&env, &policy).allow_merchant(&account, &merchant);
+        bump_instance(&env);
     }
 
     /// 仅所有者。把商户移出白名单。
@@ -150,6 +159,15 @@ impl SpendGuardAccount {
         account.require_auth();
         let policy: Address = env.storage().instance().get(&AccountKey::Policy).unwrap();
         PolicyClient::new(&env, &policy).revoke_merchant(&account, &merchant);
+        bump_instance(&env);
+    }
+
+    /// 仅所有者。换成一把新的代理公钥。旧代理立刻不能再签 `attempt`。
+    pub fn set_agent(env: Env, agent: BytesN<32>) {
+        let account = env.current_contract_address();
+        account.require_auth();
+        env.storage().instance().set(&AccountKey::Agent, &agent);
+        bump_instance(&env);
     }
 
     /// 所有者公钥。
@@ -179,6 +197,13 @@ fn enter(env: &Env) {
 /// 清除重入锁。panic 会回滚，锁不会留到下一笔交易。
 fn leave(env: &Env) {
     env.storage().instance().set(&AccountKey::Locked, &false);
+}
+
+/// 延长账户实例存储。构造、支付、收回和管理函数成功结束时都调用。
+fn bump_instance(env: &Env) {
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
 }
 
 #[contractimpl(contracttrait)]

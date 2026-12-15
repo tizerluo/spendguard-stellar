@@ -185,7 +185,8 @@ impl SpendGuardPolicy {
         DECISION_ALLOW
     }
 
-    /// 把所有者收回资金记入同一条哈希链。不改 spent，不查白名单。
+    /// 把所有者收回资金记入同一条哈希链。收回的金额不加进 spent，也不查白名单。
+    /// 事件上的日序号是账本当天。跨过 UTC 日时，存储里的计数器先归零。
     pub fn record_recovery(
         env: Env,
         smart_account: Address,
@@ -197,17 +198,21 @@ impl SpendGuardPolicy {
             panic_with_error!(&env, SpendGuardError::InvalidAmount);
         }
         let mut config = read_config(&env, &smart_account);
-        // 收回不把日切写回存储，spent 保持调用前的原值。
-        let spent_after = config.spent;
-        let event_day = config.day_index;
+        let today = ledger_day(&env);
+        let rolled = roll_forward(&config, today);
+        // 跨过 UTC 日时，存储里的计数器改成滚动后的已花。收回的金额不加进去。
+        if rolled.persist_day {
+            config.day_index = today;
+            config.spent = rolled.spent;
+        }
         append_audit(
             &env,
             &mut config,
             &smart_account,
-            event_day,
+            today,
             &to,
             amount,
-            spent_after,
+            rolled.spent,
             DECISION_RECOVER,
             REASON_NONE,
         );
@@ -378,10 +383,14 @@ fn persist_deny_roll(config: &mut Config, rolled: &Rolled, today: u32) -> (i128,
 }
 
 fn is_allowed(env: &Env, smart_account: &Address, merchant: &Address) -> bool {
-    env.storage()
-        .persistent()
-        .get(&DataKey::Merchant(smart_account.clone(), merchant.clone()))
-        .unwrap_or(false)
+    let key = DataKey::Merchant(smart_account.clone(), merchant.clone());
+    let allowed = env.storage().persistent().has(&key);
+    if allowed {
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND);
+    }
+    allowed
 }
 
 fn read_config(env: &Env, smart_account: &Address) -> Config {

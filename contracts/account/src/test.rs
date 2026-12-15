@@ -170,6 +170,15 @@ fn agent_can_authorize_attempt_but_not_recover() {
         check_auth(&fix, &fix.agent_sk, revoke).unwrap_err().unwrap(),
         SpendGuardError::WrongSigner
     );
+    let rotate = Vec::from_array(
+        &fix.env,
+        [call_context(&fix.env, &fix.account, "set_agent")],
+    );
+    assert_eq!(
+        check_auth(&fix, &fix.agent_sk, rotate).unwrap_err().unwrap(),
+        SpendGuardError::WrongSigner
+    );
+    assert_eq!(account_client(&fix).agent(), fix.agent);
 
     // 授权被拒绝时，预算、白名单和审计序号都停在原处。
     let policy = spendguard_policy::SpendGuardPolicyClient::new(&fix.env, &fix.policy);
@@ -201,6 +210,23 @@ fn owner_can_authorize_recover_and_attempt() {
         [call_context(&fix.env, &fix.account, "revoke_merchant")],
     );
     check_auth(&fix, &fix.owner_sk, revoke).unwrap();
+    let rotate = Vec::from_array(
+        &fix.env,
+        [call_context(&fix.env, &fix.account, "set_agent")],
+    );
+    check_auth(&fix, &fix.owner_sk, rotate).unwrap();
+}
+
+#[test]
+fn owner_can_rotate_the_agent_key() {
+    let fix = setup();
+    let before = account_client(&fix).agent();
+    let (_sk, bytes) = keypair(9);
+    let next = BytesN::from_array(&fix.env, &bytes);
+    account_client(&fix).set_agent(&next);
+    assert_eq!(account_client(&fix).agent(), next);
+    assert_ne!(account_client(&fix).agent(), before);
+    assert_eq!(account_client(&fix).owner(), fix.owner);
 }
 
 #[test]

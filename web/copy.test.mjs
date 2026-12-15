@@ -10,7 +10,23 @@ import {
   nextHash,
   payNotice,
   recomputeVerdict,
+  sceneUnlocked,
+  scenesFromEvents,
 } from "./copy.mjs";
+
+test("S2 要等 S1 入账，S3 要等 S2 入账", () => {
+  assert.equal(sceneUnlocked("s1", []), true);
+  assert.equal(sceneUnlocked("s2", []), false);
+  assert.equal(sceneUnlocked("s3", ["s1"]), false);
+  assert.equal(sceneUnlocked("s2", ["s1"]), true);
+  assert.equal(sceneUnlocked("s3", ["s1", "s2"]), true);
+  assert.equal(sceneUnlocked("recover", []), true);
+  assert.deepEqual(scenesFromEvents([{ decision: 1 }, { decision: 3 }, { decision: 2 }]), [
+    "s1",
+    "",
+    "s2",
+  ]);
+});
 
 test("金额按 7 位小数显示", () => {
   assert.equal(formatAmount(4_000_000), "0.4000000");

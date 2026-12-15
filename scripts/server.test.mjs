@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { performPay, startServer } from "./server.mjs";
+import { assertLiveRecordPath, paymentsForAccount, performPay, startServer } from "./server.mjs";
 
 const merchants = {
   A: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
@@ -79,4 +79,16 @@ test("事件接口失败时返回 502，而不是通过", async () => {
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test("账户不同就不沿用旧支付", () => {
+  const record = { account: "COLD", payments: [{ scene: "s1", hash: "aa" }] };
+  assert.deepEqual(paymentsForAccount(record, "COLD"), record.payments);
+  assert.deepEqual(paymentsForAccount(record, "CNEW"), []);
+  assert.deepEqual(paymentsForAccount(record, ""), []);
+});
+
+test("不能写入已提交的页面记录", () => {
+  assert.throws(() => assertLiveRecordPath("testnet/day19-page.json"), /不能写入/);
+  assert.doesNotThrow(() => assertLiveRecordPath("testnet/live-run.json"));
 });

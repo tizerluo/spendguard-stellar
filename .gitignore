@@ -18,6 +18,9 @@ test_snapshots/
 fuzz/artifacts/
 fuzz/target/
 
+# 当场演示写到这里。已提交的 day16 / day18 / day19 记录不要被改写。
+testnet/live-run.json
+
 # 编辑器与系统
 .DS_Store
 *.log

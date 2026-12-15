@@ -7,7 +7,7 @@ use soroban_sdk::testutils::{Address as _, Events as _, Ledger as _};
 use soroban_sdk::{xdr::ToXdr, Address, BytesN, Env, Symbol, Vec};
 use spendguard_common::{
     AuditBody, ContextRule, SpendGuardError, SpendGuardParams, DECISION_ALLOW, DECISION_DENY,
-    REASON_DAILY_BUDGET_EXCEEDED, REASON_MERCHANT_NOT_ALLOWLISTED, REASON_NONE,
+    DECISION_RECOVER, REASON_DAILY_BUDGET_EXCEEDED, REASON_MERCHANT_NOT_ALLOWLISTED, REASON_NONE,
 };
 
 use crate::{SpendGuardPolicy, SpendGuardPolicyClient};
@@ -267,6 +267,29 @@ fn overflow_is_rejected_before_adding() {
     // panic 回滚，序号停在第一笔允许。
     assert_eq!(client.audit_head(&fix.account).seq, 1);
     assert_eq!(client.get_config(&fix.account).spent, i128::MAX);
+}
+
+#[test]
+fn recovery_across_utc_day_records_rolled_spent() {
+    let fix = setup();
+    let client = client(&fix);
+    let start = 1_700_000_000_u64 / 86_400 * 86_400;
+    fix.env.ledger().set_timestamp(start);
+    client.allow_merchant(&fix.account, &fix.merchant_a);
+    client.evaluate_and_record(&fix.account, &fix.merchant_a, &4_000_000);
+    assert_eq!(client.get_config(&fix.account).spent, 4_000_000);
+
+    let next_day = start + 86_400;
+    fix.env.ledger().set_timestamp(next_day);
+    client.record_recovery(&fix.account, &fix.merchant_b, &1_000_000);
+    let body = decisions(&fix.env).remove(0);
+    assert_eq!(body.decision, DECISION_RECOVER);
+    assert_eq!(body.day_index, (next_day / 86_400) as u32);
+    assert_eq!(body.spent_after, 0);
+    assert_eq!(body.amount, 1_000_000);
+    let config = client.get_config(&fix.account);
+    assert_eq!(config.spent, 0);
+    assert_eq!(config.day_index, (next_day / 86_400) as u32);
 }
 
 #[test]

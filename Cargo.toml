@@ -9,6 +9,9 @@ members = [
 # fuzz 目标用 nightly 和 libfuzzer，不要进普通的 cargo test。
 exclude = ["fuzz"]
 
+[workspace.package]
+license = "MIT"
+
 [workspace.dependencies]
 soroban-sdk = "=30.0.0"
 

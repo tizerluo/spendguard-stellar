@@ -320,7 +320,7 @@ async function main() {
     );
     console.log(`部署代币 ${token.txHash}`);
     console.log(`部署策略 ${policy.txHash}`);
-    console.log(`部署账户 ${account.txHash}`);
+    console.log(`部署交易 ${account.txHash}`);
 
     env.TOKEN_CONTRACT_ID = token.contractId;
     env.POLICY_CONTRACT_ID = policy.contractId;
@@ -381,7 +381,7 @@ async function main() {
       guard,
       merchants: { A: env.MERCHANT_A, B: env.MERCHANT_B },
       port: 5173,
-      recordPath: join(root, "testnet", "day19-page.json"),
+      recordPath: join(root, "testnet", "live-run.json"),
       meta: {
         network: "testnet",
         rpc: rpcUrl,

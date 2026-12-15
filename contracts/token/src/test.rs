@@ -45,6 +45,20 @@ fn transfer_moves_balance() {
 }
 
 #[test]
+fn self_transfer_does_not_mint() {
+    let fix = setup();
+    let client = TokenClient::new(&fix.env, &fix.token);
+    client.mint(&fix.from, &10_000_000);
+    // 金额大于余额也不增发，余额保持原样。
+    client.transfer(&fix.from, &fix.from, &50_000_000);
+    assert_eq!(client.balance(&fix.from), 10_000_000);
+    assert_eq!(client.balance(&fix.to), 0);
+    let err = client.try_transfer(&fix.from, &fix.from, &0).unwrap_err();
+    assert_eq!(err.unwrap(), SpendGuardError::InvalidAmount.into());
+    assert_eq!(client.balance(&fix.from), 10_000_000);
+}
+
+#[test]
 fn zero_amount_is_rejected() {
     let fix = setup();
     let client = TokenClient::new(&fix.env, &fix.token);
