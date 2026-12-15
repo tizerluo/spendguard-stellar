@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+# npm run mcp:setup 生成。只放代理密钥和合约号。
+.env.mcp
 
 # 构建产物
 target/

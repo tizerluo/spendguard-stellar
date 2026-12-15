@@ -4,10 +4,10 @@ import test from "node:test";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { Keypair } from "@stellar/stellar-sdk";
+import { Keypair, StrKey } from "@stellar/stellar-sdk";
 
 import { createSpendGuardServer, guardFromAgentEnv } from "./server.mjs";
-import { PAY_TOOL, STATUS_TOOL, TOOL_NAMES, VERIFY_TOOL } from "./tools.mjs";
+import { MAX_AMOUNT, PAY_TOOL, STATUS_TOOL, TOOL_NAMES, VERIFY_TOOL, payWithAgent } from "./tools.mjs";
 
 const MERCHANT_A = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const MERCHANT_B = "GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
@@ -175,6 +175,39 @@ test("状态和重算的输出也不含密钥", async () => {
   } finally {
     await client.close();
   }
+});
+
+test("金额超过 10^15 或商户校验失败时不调用 attempt", async () => {
+  const calls = [];
+  const guard = {
+    attempt: async (merchant, amount) => {
+      calls.push({ merchant, amount });
+      return { hash: HASH_ALLOW, decision: 1, event: { decision: 1, reason: 0 } };
+    },
+  };
+  const merchant = Keypair.random().publicKey();
+  assert.equal(StrKey.isValidEd25519PublicKey(merchant), true);
+  const broken = `${merchant.slice(0, -1)}${merchant.endsWith("A") ? "B" : "A"}`;
+  assert.equal(StrKey.isValidEd25519PublicKey(broken), false);
+  await assert.rejects(
+    () => payWithAgent(guard, { merchant: broken, amount: "1", memo: "bad-merchant" }),
+    /商户地址校验失败/,
+  );
+  await payWithAgent(guard, {
+    merchant,
+    amount: `${MAX_AMOUNT}`,
+    memo: "max",
+  });
+  await assert.rejects(
+    () => payWithAgent(guard, {
+      merchant,
+      amount: `${MAX_AMOUNT + 1n}`,
+      memo: "too-big",
+    }),
+    /10\^15/,
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].amount, MAX_AMOUNT);
 });
 
 test("环境里的所有者密钥不会被加载", () => {

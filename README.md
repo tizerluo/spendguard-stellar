@@ -152,11 +152,14 @@ day18 记录接着做了两笔核对：所有者收回 `1000000` 到不在白名
 
 这是一层很薄的本地封装。它用官方 `@modelcontextprotocol/sdk`，通过标准输入输出启动，不发布到 npm 或任何注册表，也没有公开端点。
 
+先生成 `.env.mcp`。这条命令从 gitignore 的 `.env.agent-demo` 抄出 `AGENT_SECRET`、三个合约号，以及已有的公开商户地址，写成 gitignore 的 `.env.mcp`。不抄所有者密钥和费用密钥，也不改 `.env`。代理地址如果还没有测试网账户，就向 Friendbot 申请手续费。
+
 ```bash
+npm run mcp:setup
 npm run mcp
 ```
 
-进程只读 `SPENDGUARD_ENV`。没设置时读 gitignore 的 `.env.mcp`。文件里需要 `AGENT_SECRET` 和三个合约号。所有者密钥和费用密钥即使写在同一个文件里也不会加载。代理地址自己付测试网手续费，所以这个地址要有 Friendbot 的 XLM。报价号只出现在工具参数和返回值里，合约不保存它。
+`.env.mcp` 被 `.gitignore` 忽略，不会提交。进程只读 `SPENDGUARD_ENV`。没设置时读这个文件。所有者密钥和费用密钥即使写在同一个文件里也不会加载。报价号只出现在工具参数和返回值里，合约不保存它。金额必须是 1 到 10^15 的整数。商户地址要用 Stellar 的校验和。
 
 工具只有三个：
 
@@ -364,11 +367,14 @@ An earlier account is recorded in `testnet/day16-results.json`. Its hashes are S
 
 This is a thin local wrapper. It uses the official `@modelcontextprotocol/sdk`, speaks over standard input and output, is not published to npm or any registry, and has no public endpoint.
 
+Create `.env.mcp` first. The command copies `AGENT_SECRET`, the three contract ids, and any public merchant addresses from the gitignored `.env.agent-demo` into the gitignored `.env.mcp`. It does not copy the owner secret or the fee secret, and it does not change `.env`. If the agent address has no testnet account yet, the command asks Friendbot for fee XLM.
+
 ```bash
+npm run mcp:setup
 npm run mcp
 ```
 
-The process reads `SPENDGUARD_ENV`, or the gitignored `.env.mcp` when that variable is unset. The file needs `AGENT_SECRET` and the three contract ids. An owner secret or a fee secret in the same file is not loaded. The agent address pays the testnet fee, so that address needs Friendbot XLM. The quote id is only a tool argument and a return value. The contract does not store it.
+`.env.mcp` is listed in `.gitignore` and is not committed. The process reads `SPENDGUARD_ENV`, or this file when that variable is unset. An owner secret or a fee secret in the same file is not loaded. The quote id is only a tool argument and a return value. The contract does not store it. An amount must be an integer from 1 to 10^15. A merchant address must pass the Stellar checksum.
 
 There are three tools:
 

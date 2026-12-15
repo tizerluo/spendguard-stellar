@@ -1,6 +1,7 @@
 // 本地 MCP 的三个工具。付款只调用已有客户端的 attempt，由代理密钥签名。
 // 报价号只回给调用方，合约接口没有这个字段，不会写上链。
 
+import { StrKey } from "@stellar/stellar-sdk";
 import { z } from "zod";
 
 import { expertTx } from "../agent/jobs.mjs";
@@ -11,18 +12,28 @@ export const VERIFY_TOOL = "spendguard_verify";
 
 export const TOOL_NAMES = [PAY_TOOL, STATUS_TOOL, VERIFY_TOOL];
 
-const merchantSchema = z
-  .string()
-  .regex(/^G[A-Z2-7]{55}$/, "商户必须是 G 开头的账户地址");
-const amountSchema = z
-  .string()
-  .regex(/^[1-9][0-9]*$/, "金额必须是正整数字符串，单位是代币最小单位");
+/** 金额上限。10^15 最小单位，远小于 i128 的最大值。 */
+export const MAX_AMOUNT = 10n ** 15n;
+
+const merchantSchema = z.string().refine(
+  (value) => StrKey.isValidEd25519PublicKey(value),
+  "商户地址校验失败",
+);
+const amountSchema = z.string().refine((value) => {
+  if (!/^[1-9][0-9]*$/.test(value)) return false;
+  try {
+    const amount = BigInt(value);
+    return amount >= 1n && amount <= MAX_AMOUNT;
+  } catch {
+    return false;
+  }
+}, "金额必须是 1 到 10^15 之间的整数");
 const memoSchema = z.string().min(1).max(128);
 const hashSchema = z.string().regex(/^[0-9a-fA-F]{64}$/);
 
 export const payInputSchema = {
   merchant: merchantSchema.describe("收款商户的 G 地址"),
-  amount: amountSchema.describe("支付金额，十进制整数字符串，7 位小数的最小单位"),
+  amount: amountSchema.describe("支付金额，1 到 10^15 的十进制整数字符串，单位是代币最小单位"),
   memo: memoSchema.describe("报价号。只随工具结果返回，不上链"),
 };
 
