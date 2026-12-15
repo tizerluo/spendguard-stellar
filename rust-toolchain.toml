@@ -1,0 +1,5 @@
+# 与 soroban-sdk 30.0.0 的最低 Rust 版本对齐。
+[toolchain]
+channel = "1.91.0"
+targets = ["wasm32v1-none"]
+profile = "minimal"
