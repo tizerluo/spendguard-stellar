@@ -1,0 +1,58 @@
+{
+  "network": "testnet",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "token": "CDJ4C24VZJP4W5FO3ZAFHIGFXWB4XL7WWC5IKLBHXNE3ZIEM7CTUJ4AG",
+  "policy": "CBUYDMRGIOUFHASWXEMDQSTZI64OPOBRME7X3BAE5VJTHALH6Q4GKBRH",
+  "account": "CCV7GCRNKBW72FEWXGGEZARCB5JXTAU77L6J346DGLZSHZJ2LGPKXJRE",
+  "merchantA": "GCKPKFRTA6LOKLDWWXV7QFVHBGOTBBM3UOLK7QBC65S6PKDJRMP2S7CA",
+  "merchantB": "GAUWEDC4RUPUY2TKJDGOQU4BXUJ7BFWFE776BEY5BE3EHSV2BGY4QG7G",
+    "transactions": {
+      "uploadToken": "504c37a70ddfe9329ebb56650fd7754e0cba2df1d36440e092f1279d8e118736",
+      "uploadPolicy": "6dcc5ba331d3f44e507b82d26337376d7101c8261b56778957840c8a3df4f8b4",
+      "uploadAccount": "55baf75b8dfb025a59f98ad5d2085ca3b07a88556ec63370de68ff1e05101b44",
+      "deployToken": "ffbc9284338ce8e3dc379fac52850df813b85608883b444bb1cf6199f1910a1c",
+      "deployPolicy": "d156b908f74615132a767913d96fbadb04bfe0ac0b39c3c4ee888a1d6df92e6b",
+      "deployAccount": "f2f94457897352426118ba30cffd77ac2511c25e47c03986f9b3fd160032e8ed",
+      "mint": "70b36766a15981ccebb84956337400f6390be439f4c6af21a854d37f76b41468",
+    "allowMerchantA": "cf6286e7a71be1779c3a9c016fe7f7515f1150449a6f9bce58432f19544a9f91",
+    "s1Allow": "3e98a3d7ec9f57d07f9df7d0fe725577e7482695645a4944f3e20aa04c3dc142",
+    "s2DenyReason5": "fb694fe81879a04cca2f19306d18bb46d3a9751f9c87e8888582de35ace36bb8",
+    "s3DenyReason4": "74276be0f6389b574d2fd4f6755fe0d376610f116a7e7b65d8586f65830465e0"
+  },
+  "decisions": {
+    "s1": {
+      "hash": "3e98a3d7ec9f57d07f9df7d0fe725577e7482695645a4944f3e20aa04c3dc142",
+      "decision": 1,
+      "event": {
+        "decision": 1,
+        "reason": 0,
+        "seq": 1,
+        "spentAfter": "4000000"
+      }
+    },
+    "s2": {
+      "hash": "fb694fe81879a04cca2f19306d18bb46d3a9751f9c87e8888582de35ace36bb8",
+      "decision": 2,
+      "event": {
+        "decision": 2,
+        "reason": 5,
+        "seq": 2,
+        "spentAfter": "4000000"
+      }
+    },
+    "s3": {
+      "hash": "74276be0f6389b574d2fd4f6755fe0d376610f116a7e7b65d8586f65830465e0",
+      "decision": 2,
+      "event": {
+        "decision": 2,
+        "reason": 4,
+        "seq": 3,
+        "spentAfter": "4000000"
+      }
+    }
+  },
+  "accountBalance": "46000000",
+  "merchantABalance": "4000000",
+  "auditSeq": 3,
+  "auditHead": "d56a3e0e62f286b7fdbd5008809d4325560635de7ebfec3beccb77f5cd1419cb"
+}

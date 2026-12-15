@@ -1,5 +1,6 @@
 # 与 soroban-sdk 30.0.0 的最低 Rust 版本对齐。
 [toolchain]
-channel = "1.91.0"
+# SDK 30 要求至少 1.91.0。CLI 30.0.1 拒绝用 1.91.0 编译合约，所以钉在 1.92.0。
+channel = "1.92.0"
 targets = ["wasm32v1-none"]
 profile = "minimal"

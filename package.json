@@ -1,0 +1,16 @@
+{
+  "name": "spendguard-stellar",
+  "private": true,
+  "version": "0.1.0",
+  "description": "SpendGuard for Stellar testnet. An agent key can attempt payments inside a daily budget and merchant allowlist.",
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "scripts": {
+    "demo": "node scripts/demo.mjs",
+    "build:contracts": "stellar contract build"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}

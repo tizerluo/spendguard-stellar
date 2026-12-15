@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = [
+    "contracts/common",
+    "contracts/token",
+    "contracts/policy",
+    "contracts/account",
+]
+
+[workspace.dependencies]
+soroban-sdk = "=30.0.0"
+
+# 发布用的 wasm 要小。测试配置保持默认，才能正常展开失败信息。
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
+
+[profile.release-with-logs]
+inherits = "release"
+debug-assertions = true

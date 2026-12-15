@@ -11,6 +11,9 @@ dist/
 .soroban/
 *.wasm
 
+# 失败的单测快照里可能带有环境细节，不提交。
+test_snapshots/
+
 # 编辑器与系统
 .DS_Store
 *.log
