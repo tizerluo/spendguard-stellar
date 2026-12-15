@@ -11,11 +11,15 @@
     "demo": "node scripts/demo.mjs",
     "agent-demo": "node scripts/agent-demo.mjs",
     "recompute": "node scripts/recompute.mjs",
+    "mcp": "node mcp/server.mjs",
     "build:contracts": "stellar contract build",
     "test:web": "node --test web/copy.test.mjs scripts/network.test.mjs scripts/server.test.mjs scripts/recompute.test.mjs",
-    "test:agent": "node --test agent/merchant.test.mjs agent/pay.test.mjs"
+    "test:agent": "node --test agent/merchant.test.mjs agent/pay.test.mjs",
+    "test:mcp": "node --test mcp/tools.test.mjs"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "17.4.0"
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@stellar/stellar-sdk": "17.4.0",
+    "zod": "3.25.76"
   }
 }

@@ -1,0 +1,61 @@
+{
+  "network": "testnet",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "note": "本地 stdio MCP。只加载代理密钥，沿用已部署账户，没有重新部署。报价号只在工具参数里，不上链。模型不能绕过链上策略。",
+  "token": "CBN7MFX3UBAXMJ7KIGXQ7DA67XCORUTSQ5VVLWIKVTBPTL6CRJWEZWB3",
+  "policy": "CD7BNHJNT466BI5MIEQB3L7P64IVE4ZE5H26P64DHU7DEN7EKGLHMB4P",
+  "account": "CDX2WOYKPFUBLQ5VLWP6OOGTWUHZ5QT3PPF4SDR6X6XW452KLMHQO5KR",
+  "merchantA": "GCQIQ7ZCSUTJXQUXZMELSQDSONJNDUIUZJE565DDEFRKX2WRNODRUXQW",
+  "merchantB": "GBWAMEWTUSA46HUIMTAWK73OVPRFXDGF4R6RLLUPAOS3QUX45RSDKTTL",
+  "tools": [
+    "spendguard_pay",
+    "spendguard_status",
+    "spendguard_verify"
+  ],
+  "auditHead": "749f79185c3e433122a47c5fc4e55a2563aebe0d3e795ba7a82c3bf1817ef612",
+  "auditSeq": 5,
+  "recompute": "pass",
+  "transactions": {
+    "deployAccount": "503b00640b54cabc57a77ef59924d0bde5d66e8559d2adaf16b0214845cfb93e",
+    "withinBudget": "5be69aecccf0f57123612aca651f490e80ad5f7a695daa6e24cc4b79e2d6c10a",
+    "overBudget": "fd2f9ec4d0849e86a16b71400f632fd644d41cd6719c424f00e4aa9a7f118d04"
+  },
+  "payments": [
+    {
+      "outcome": "Allow",
+      "decision": 1,
+      "reason": 0,
+      "hash": "5be69aecccf0f57123612aca651f490e80ad5f7a695daa6e24cc4b79e2d6c10a",
+      "link": "https://stellar.expert/explorer/testnet/tx/5be69aecccf0f57123612aca651f490e80ad5f7a695daa6e24cc4b79e2d6c10a",
+      "merchant": "GCQIQ7ZCSUTJXQUXZMELSQDSONJNDUIUZJE565DDEFRKX2WRNODRUXQW",
+      "amount": "4000000",
+      "memo": "mcp-within-budget"
+    },
+    {
+      "outcome": "Deny",
+      "decision": 2,
+      "reason": 5,
+      "hash": "fd2f9ec4d0849e86a16b71400f632fd644d41cd6719c424f00e4aa9a7f118d04",
+      "link": "https://stellar.expert/explorer/testnet/tx/fd2f9ec4d0849e86a16b71400f632fd644d41cd6719c424f00e4aa9a7f118d04",
+      "merchant": "GCQIQ7ZCSUTJXQUXZMELSQDSONJNDUIUZJE565DDEFRKX2WRNODRUXQW",
+      "amount": "7000000",
+      "memo": "mcp-over-budget"
+    }
+  ],
+  "status": {
+    "spentToday": "8000000",
+    "dailyLimit": "10000000",
+    "allowlist": [
+      {
+        "address": "GCQIQ7ZCSUTJXQUXZMELSQDSONJNDUIUZJE565DDEFRKX2WRNODRUXQW",
+        "allowed": true
+      },
+      {
+        "address": "GBWAMEWTUSA46HUIMTAWK73OVPRFXDGF4R6RLLUPAOS3QUX45RSDKTTL",
+        "allowed": false
+      }
+    ],
+    "chainHead": "749f79185c3e433122a47c5fc4e55a2563aebe0d3e795ba7a82c3bf1817ef612",
+    "seq": 5
+  }
+}

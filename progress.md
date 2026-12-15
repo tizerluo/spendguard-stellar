@@ -179,3 +179,23 @@
 
 - 两边都先规范化。对不上、或不是 64 位十六进制，就返回 402，不放行。
 - 检查通过后立刻占住哈希，再去查链。不是 200 就把占位移除，已经成功的哈希继续留在集合里。
+
+## 2026-12-15 本地 MCP
+
+### 我们实现了哪些功能？
+
+- 在 `mcp/` 加了一个本地 stdio 服务器，用官方 `@modelcontextprotocol/sdk`。`npm run mcp` 启动它。不发布到 npm，也没有公开端点。
+- 工具只有三个：`spendguard_pay` 用代理密钥调用已有的 `attempt`，返回 Allow 或 Deny、reason、交易哈希和 stellar.expert 链接；`spendguard_status` 返回今日已花、每日上限、白名单和链头；`spendguard_verify` 重算哈希链。报价号只留在工具参数里，不上链。
+- 不加载所有者密钥和费用密钥。没有收回、转账、铸造或管理工具。模型不能绕过链上策略。
+- 测试覆盖工具列表、允许和拒绝的映射，以及结果里不出现密钥。
+- 沿用已部署账户跑了一次，没有重新部署。限额内 `5be69aecccf0f57123612aca651f490e80ad5f7a695daa6e24cc4b79e2d6c10a`，decision 1。超预算 `fd2f9ec4d0849e86a16b71400f632fd644d41cd6719c424f00e4aa9a7f118d04`，decision 2，reason 5。链头 `749f79185c3e433122a47c5fc4e55a2563aebe0d3e795ba7a82c3bf1817ef612`，序号 5。记录在 `testnet/mcp-demo.json`。
+
+### 我们遇到了哪些错误？
+
+- 提交交易需要手续费账户。代理地址之前没有测试网 XLM。
+- 同一账户上又多了两笔 Decision 之后，重算 `testnet/agent-demo.json` 会打印到序号 5，而不再停在文件里记下的序号 3。
+
+### 我们是如何解决这些错误的？
+
+- 用 Friendbot 给代理地址申请测试网 XLM，让这把密钥同时付手续费和签 `attempt`。不把所有者密钥读进来。
+- README 写明代理演示文件里的三笔链头没变。同一条命令现在核对到序号 5，新的链头记在 MCP 这一节。

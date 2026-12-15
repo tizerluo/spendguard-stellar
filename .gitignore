@@ -21,6 +21,7 @@ fuzz/target/
 # 当场演示写到这里。已提交的 day16 / day18 / day19 记录不要被改写。
 testnet/live-run.json
 testnet/agent-live.json
+testnet/mcp-live.json
 
 # CLI 发行包和解压出的二进制。安装说明把它们放到仓库外面。
 /stellar

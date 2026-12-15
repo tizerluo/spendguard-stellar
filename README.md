@@ -130,6 +130,8 @@ npm run recompute testnet/rehearsal-page.json
 npm run recompute testnet/agent-demo.json
 ```
 
+文件里三笔之后的链头仍是上面的 `8adb10a9…`，序号是 3。后来的 MCP 调用沿用同一账户又记了两笔，所以这条命令现在核对到序号 5，打印的链头是 `749f79185c3e433122a47c5fc4e55a2563aebe0d3e795ba7a82c3bf1817ef612`。
+
 更早一次用页面按钮提交的记录在 `testnet/day19-page.json`。那套合约是代币 `CCGORJI3CGKTK6JYHLANKBZP5TEL7V44UF47IURLR733YH7N3XN6OA6R`、策略 `CBDHXOJQJUGZDZR77P5LUMO3ZWRNMAWBGM2LPPMCEE7SXPWFGQOJP34G`、账户 `CB65JYJJAF5VZ35CK7CKZM5R4ZVUCU5TFFC7YNSODLYPXDV65633JPGO`。部署交易是 `90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14`。三笔哈希是 S1 `1db40da6adec253036e98666540ee7c9bc18cafb279102d694cf5f25d34c25fc`、S2 `bbe81c734ab7a6fe96f1992ee2e324faf65418f8748a3d76fd157533b4184e47`、S3 `1473ba14d144da8062ba1df686085bcf303b465ba34d8946bdc9d7f680c4e5e8`。三笔之后的链头是 `23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e`。
 
 核对那次记录：
@@ -145,6 +147,64 @@ npm run recompute testnet/day19-page.json
 day18 记录接着做了两笔核对：所有者收回 `1000000` 到不在白名单的地址（`d8ab36ea546f9b9a83dcde5252756507b512dfca2f72b62fc47f30976652cdfa`），代理再付剩余的 `6000000`（`f1b03e7f32873ffe13ff9fac05d853ccd5bb90eefafd1551f174f8d20e62afb8`）。收回不增加 `spent`。含这两笔之后链序号是 5，重算仍然通过，链头是 `b898d091ceda8d27d5ddd076df7e8fe2ed3babc896cabf1197656c1c4918bb04`。
 
 更早一套账户的记录在 `testnet/day16-results.json`。那三笔的哈希是 S1 `3e98a3d7ec9f57d07f9df7d0fe725577e7482695645a4944f3e20aa04c3dc142`、S2 `fb694fe81879a04cca2f19306d18bb46d3a9751f9c87e8888582de35ace36bb8`、S3 `74276be0f6389b574d2fd4f6755fe0d376610f116a7e7b65d8586f65830465e0`。用 `getEvents` 重算后，链头仍是 `d56a3e0e62f286b7fdbd5008809d4325560635de7ebfec3beccb77f5cd1419cb`。
+
+### 本地 MCP
+
+这是一层很薄的本地封装。它用官方 `@modelcontextprotocol/sdk`，通过标准输入输出启动，不发布到 npm 或任何注册表，也没有公开端点。
+
+```bash
+npm run mcp
+```
+
+进程只读 `SPENDGUARD_ENV`。没设置时读 gitignore 的 `.env.mcp`。文件里需要 `AGENT_SECRET` 和三个合约号。所有者密钥和费用密钥即使写在同一个文件里也不会加载。代理地址自己付测试网手续费，所以这个地址要有 Friendbot 的 XLM。报价号只出现在工具参数和返回值里，合约不保存它。
+
+工具只有三个：
+
+- `spendguard_pay`：商户、金额、报价号。调用已有客户端的 `attempt`，由代理密钥签名。返回 Allow 或 Deny、`reason`、交易哈希和 stellar.expert 测试网链接。
+- `spendguard_status`：今日已花、每日上限、白名单、链头。
+- `spendguard_verify`：用 `getEvents` 重算哈希链。
+
+没有收回、转账、铸造、改预算或改白名单的工具。模型手里只有代理密钥。放行和拒绝都由链上策略决定。模型不能绕过链上策略。
+
+Claude Desktop 和 Cursor 都可以用下面这份配置。把路径换成仓库在你机器上的位置：
+
+```json
+{
+  "mcpServers": {
+    "spendguard": {
+      "command": "node",
+      "args": ["/PATH/TO/spendguard-stellar/mcp/server.mjs"],
+      "env": {
+        "SPENDGUARD_ENV": "/PATH/TO/spendguard-stellar/.env.mcp"
+      }
+    }
+  }
+}
+```
+
+Cursor 也可以把 `command` 写成 `npm`，`args` 写成 `["run", "mcp"]`，并加上指向仓库的 `cwd`。
+
+下面是一次真实调用的摘录。账户沿用上一节的代理演示，没有重新部署。时间是 **2026-12-15 UTC**，第一笔在账本 6258003。用户让模型先向商户 A 付 0.4，报价号 `mcp-within-budget`，再付 0.7，报价号 `mcp-over-budget`。
+
+模型调用 `spendguard_pay`。返回 Allow，`decision` 是 1，`reason` 是 0，交易是 `5be69aecccf0f57123612aca651f490e80ad5f7a695daa6e24cc4b79e2d6c10a`。
+
+模型再次调用 `spendguard_pay`。返回 Deny，`decision` 是 2，`reason` 是 5，交易是 `fd2f9ec4d0849e86a16b71400f632fd644d41cd6719c424f00e4aa9a7f118d04`。这第二笔没有转出代币。
+
+模型改不了每日上限，也没有直接转账的工具。拒绝是链上策略作出的。
+
+| 项目 | 测试网标识 |
+| --- | --- |
+| 演示代币 | `CBN7MFX3UBAXMJ7KIGXQ7DA67XCORUTSQ5VVLWIKVTBPTL6CRJWEZWB3` |
+| 策略合约 | `CD7BNHJNT466BI5MIEQB3L7P64IVE4ZE5H26P64DHU7DEN7EKGLHMB4P` |
+| 智能账户 | `CDX2WOYKPFUBLQ5VLWP6OOGTWUHZ5QT3PPF4SDR6X6XW452KLMHQO5KR` |
+| 限额内 0.4，Allow | `5be69aecccf0f57123612aca651f490e80ad5f7a695daa6e24cc4b79e2d6c10a` |
+| 超预算 0.7，Deny reason 5 | `fd2f9ec4d0849e86a16b71400f632fd644d41cd6719c424f00e4aa9a7f118d04` |
+
+两笔之后今日已花是 `8000000`，每日上限是 `10000000`。商户 A 在白名单里，商户 B 不在。链头是 `749f79185c3e433122a47c5fc4e55a2563aebe0d3e795ba7a82c3bf1817ef612`，序号是 5。原始记录在 `testnet/mcp-demo.json`。
+
+```bash
+npm run recompute testnet/mcp-demo.json
+```
 
 ### 安全边界
 
@@ -282,6 +342,8 @@ The in-budget payment has `decision` 1 and `reason` 0. The account balance moved
 npm run recompute testnet/agent-demo.json
 ```
 
+The file still records the head after those three payments, `8adb10a9…`, sequence 3. A later MCP call used the same account and appended two decisions, so this command now checks through sequence 5 and prints head `749f79185c3e433122a47c5fc4e55a2563aebe0d3e795ba7a82c3bf1817ef612`.
+
 An earlier page-button run is in `testnet/day19-page.json`. That account used token `CCGORJI3CGKTK6JYHLANKBZP5TEL7V44UF47IURLR733YH7N3XN6OA6R`, policy `CBDHXOJQJUGZDZR77P5LUMO3ZWRNMAWBGM2LPPMCEE7SXPWFGQOJP34G`, and account `CB65JYJJAF5VZ35CK7CKZM5R4ZVUCU5TFFC7YNSODLYPXDV65633JPGO`. The deploy transaction is `90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14`. The three hashes are S1 `1db40da6adec253036e98666540ee7c9bc18cafb279102d694cf5f25d34c25fc`, S2 `bbe81c734ab7a6fe96f1992ee2e324faf65418f8748a3d76fd157533b4184e47`, and S3 `1473ba14d144da8062ba1df686085bcf303b465ba34d8946bdc9d7f680c4e5e8`. After those three the head is `23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e`.
 
 Check that earlier record:
@@ -297,6 +359,64 @@ An earlier day18 record is in `testnet/day18-results.json`. Those transactions c
 That day18 record then recovered `1000000` to a non-allowlisted address (`d8ab36ea546f9b9a83dcde5252756507b512dfca2f72b62fc47f30976652cdfa`) and the agent paid the remaining `6000000` (`f1b03e7f32873ffe13ff9fac05d853ccd5bb90eefafd1551f174f8d20e62afb8`). Recovery did not increase `spent`. With those two included, the sequence is 5, the recompute still passes, and the head is `b898d091ceda8d27d5ddd076df7e8fe2ed3babc896cabf1197656c1c4918bb04`.
 
 An earlier account is recorded in `testnet/day16-results.json`. Its hashes are S1 `3e98a3d7ec9f57d07f9df7d0fe725577e7482695645a4944f3e20aa04c3dc142`, S2 `fb694fe81879a04cca2f19306d18bb46d3a9751f9c87e8888582de35ace36bb8`, and S3 `74276be0f6389b574d2fd4f6755fe0d376610f116a7e7b65d8586f65830465e0`. Recomputing those events still yields head `d56a3e0e62f286b7fdbd5008809d4325560635de7ebfec3beccb77f5cd1419cb`.
+
+### Local MCP
+
+This is a thin local wrapper. It uses the official `@modelcontextprotocol/sdk`, speaks over standard input and output, is not published to npm or any registry, and has no public endpoint.
+
+```bash
+npm run mcp
+```
+
+The process reads `SPENDGUARD_ENV`, or the gitignored `.env.mcp` when that variable is unset. The file needs `AGENT_SECRET` and the three contract ids. An owner secret or a fee secret in the same file is not loaded. The agent address pays the testnet fee, so that address needs Friendbot XLM. The quote id is only a tool argument and a return value. The contract does not store it.
+
+There are three tools:
+
+- `spendguard_pay`: merchant, amount, and quote id. It calls the existing client `attempt` and the agent key signs. It returns Allow or Deny, `reason`, the transaction hash, and a stellar.expert testnet link.
+- `spendguard_status`: today's spent amount, the daily limit, the allowlist, and the chain head.
+- `spendguard_verify`: recomputes the hash chain from `getEvents`.
+
+No tool can recover, transfer, mint, or change the budget or the allowlist. The model holds only the agent key. Allow and deny both come from the on-chain policy. The model cannot bypass the on-chain policy.
+
+Claude Desktop and Cursor can both use this config. Replace the path with the repository on your machine:
+
+```json
+{
+  "mcpServers": {
+    "spendguard": {
+      "command": "node",
+      "args": ["/PATH/TO/spendguard-stellar/mcp/server.mjs"],
+      "env": {
+        "SPENDGUARD_ENV": "/PATH/TO/spendguard-stellar/.env.mcp"
+      }
+    }
+  }
+}
+```
+
+Cursor can also set `command` to `npm`, `args` to `["run", "mcp"]`, and `cwd` to the repository.
+
+This is a transcript of one real call. It reused the agent-demo account above and did not redeploy. The time is **2026-12-15 UTC**, and the first payment is ledger 6258003. The user asked the model to pay merchant A 0.4 with quote id `mcp-within-budget`, then 0.7 with quote id `mcp-over-budget`.
+
+The model called `spendguard_pay`. The result was Allow, `decision` 1, `reason` 0, transaction `5be69aecccf0f57123612aca651f490e80ad5f7a695daa6e24cc4b79e2d6c10a`.
+
+The model called `spendguard_pay` again. The result was Deny, `decision` 2, `reason` 5, transaction `fd2f9ec4d0849e86a16b71400f632fd644d41cd6719c424f00e4aa9a7f118d04`. That second payment moved no tokens.
+
+The model cannot change the daily limit, and it has no transfer tool. The refusal is the on-chain policy.
+
+| Item | Testnet id |
+| --- | --- |
+| Demo token | `CBN7MFX3UBAXMJ7KIGXQ7DA67XCORUTSQ5VVLWIKVTBPTL6CRJWEZWB3` |
+| Policy contract | `CD7BNHJNT466BI5MIEQB3L7P64IVE4ZE5H26P64DHU7DEN7EKGLHMB4P` |
+| Smart account | `CDX2WOYKPFUBLQ5VLWP6OOGTWUHZ5QT3PPF4SDR6X6XW452KLMHQO5KR` |
+| Within budget 0.4, Allow | `5be69aecccf0f57123612aca651f490e80ad5f7a695daa6e24cc4b79e2d6c10a` |
+| Over budget 0.7, Deny reason 5 | `fd2f9ec4d0849e86a16b71400f632fd644d41cd6719c424f00e4aa9a7f118d04` |
+
+After the two payments, today's spent amount is `8000000` and the daily limit is `10000000`. Merchant A is allowlisted and merchant B is not. The chain head is `749f79185c3e433122a47c5fc4e55a2563aebe0d3e795ba7a82c3bf1817ef612` and the sequence is 5. The raw record is `testnet/mcp-demo.json`.
+
+```bash
+npm run recompute testnet/mcp-demo.json
+```
 
 ### Safety boundary
 
