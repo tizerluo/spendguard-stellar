@@ -101,6 +101,22 @@ export function entryHash(value) {
   return Buffer.from(hash(value.toXdr())).toString("hex");
 }
 
+/** 一条 Decision 事件。xdr 是浏览器自己做 SHA-256 的预映像。 */
+export function eventRecord(event) {
+  const data = scValToNative(event.value);
+  return {
+    xdr: Buffer.from(event.value.toXdr()).toString("base64"),
+    prevHash: bytesToHex(data.prev_hash),
+    seq: Number(data.seq),
+    decision: Number(data.decision),
+    reason: Number(data.reason),
+    spentAfter: `${data.spent_after}`,
+    amount: `${data.amount}`,
+    txHash: event.txHash || "",
+    hash: entryHash(event.value),
+  };
+}
+
 /**
  * 按 seq 重算哈希链。
  * 第一条的 prev_hash 必须是 32 字节 0，之后每一条的 prev_hash 等于上一条的哈希。
@@ -149,7 +165,10 @@ function decisionTopic(accountId) {
   ];
 }
 
-/** 用 getEvents 取出这个账户在策略合约上的 Decision 事件。 */
+/**
+ * 用 getEvents 取出这个账户在策略合约上的 Decision 事件。
+ * 测试网 RPC 把过宽的账本窗口直接返回成空列表，所以调用方要先用较窄的窗口。
+ */
 export async function fetchDecisionEvents(server, policyId, accountId, startLedger) {
   const filters = [
     {
@@ -171,6 +190,22 @@ export async function fetchDecisionEvents(server, policyId, accountId, startLedg
     cursor = page.cursor;
   }
   return events;
+}
+
+/** 从近到远试几个窗口。太宽的窗口在当前测试网 RPC 上会得到空列表。 */
+export async function loadDecisionEvents(server, policyId, accountId, latestSequence) {
+  const windows = [100, 500, 2_000, 5_000];
+  let best = [];
+  for (const span of windows) {
+    const start = Math.max(1, latestSequence - span);
+    try {
+      const page = await fetchDecisionEvents(server, policyId, accountId, start);
+      if (page.length > best.length) best = page;
+    } catch {
+      // 这个窗口失败就试下一个，不要把空列表当成链已经对上。
+    }
+  }
+  return best;
 }
 
 function clientOptions(fee, rpcUrl) {
@@ -291,6 +326,13 @@ export class SpendGuard {
     return this.submit(tx, "白名单");
   }
 
+  async revokeMerchant(merchant) {
+    const account = await this.contract(this.accountId);
+    const tx = await account.revoke_merchant({ merchant });
+    await signAddressV2(tx, this.accountId, this.owner);
+    return this.submit(tx, "移出白名单");
+  }
+
   async attempt(merchant, amount) {
     const account = await this.contract(this.accountId);
     const tx = await account.attempt({ merchant, amount });
@@ -330,12 +372,21 @@ export class SpendGuard {
    * 从 getEvents 重算到 audit_head。对不上就抛错。
    */
   async recompute(startLedger) {
-    const events = await fetchDecisionEvents(
+    let events = await fetchDecisionEvents(
       this.server,
       this.policyId,
       this.accountId,
       startLedger,
     );
+    if (events.length === 0) {
+      const latest = await this.server.getLatestLedger();
+      events = await loadDecisionEvents(
+        this.server,
+        this.policyId,
+        this.accountId,
+        latest.sequence,
+      );
+    }
     const chain = recomputeChain(events);
     const stored = await this.auditHead();
     if (chain.rows.length === 0) {
@@ -350,5 +401,67 @@ export class SpendGuard {
       throw new Error(`重算序号 ${chain.rows.at(-1).seq}，合约序号 ${stored.seq}`);
     }
     return { ...chain, stored };
+  }
+
+  /** 页面要的预算、白名单和余额。失败就抛错，调用方不能当成 0。 */
+  async snapshot(merchants) {
+    const policy = await this.contract(this.policyId);
+    const token = await this.contract(this.tokenId);
+    const config = (await policy.get_config({ smart_account: this.accountId })).result;
+    const remaining = (await policy.remaining_budget({ smart_account: this.accountId })).result;
+    const head = await this.auditHead();
+    const accountBalance = `${(await token.balance({ id: this.accountId })).result}`;
+    const rows = [];
+    for (const merchant of merchants) {
+      const allowed = (
+        await policy.is_merchant_allowed({
+          smart_account: this.accountId,
+          merchant: merchant.address,
+        })
+      ).result;
+      const balance = `${(await token.balance({ id: merchant.address })).result}`;
+      rows.push({
+        id: merchant.id,
+        label: merchant.label,
+        address: merchant.address,
+        allowed: Boolean(allowed),
+        balance,
+      });
+    }
+    return {
+      dailyLimit: `${config.daily_limit}`,
+      spent: `${config.spent}`,
+      remaining: `${remaining}`,
+      dayIndex: Number(config.day_index),
+      auditSeq: head.seq,
+      auditHead: head.head,
+      accountBalance,
+      merchants: rows,
+    };
+  }
+
+  /** 给浏览器的事件材料。哈希由浏览器自己算，这里的 hash 只是对照。 */
+  async decisionFeed(startLedger) {
+    const latest = await this.server.getLatestLedger();
+    const hinted = Number(startLedger);
+    const near =
+      Number.isInteger(hinted) && latest.sequence - hinted <= 5_000 && latest.sequence - hinted >= 0;
+    let events = near
+      ? await fetchDecisionEvents(this.server, this.policyId, this.accountId, hinted)
+      : [];
+    if (events.length === 0) {
+      events = await loadDecisionEvents(
+        this.server,
+        this.policyId,
+        this.accountId,
+        latest.sequence,
+      );
+    }
+    const stored = await this.auditHead();
+    return {
+      storedSeq: stored.seq,
+      storedHead: stored.head,
+      events: events.map(eventRecord).sort((left, right) => left.seq - right.seq),
+    };
   }
 }

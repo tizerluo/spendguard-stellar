@@ -14,6 +14,10 @@ dist/
 # 失败的单测快照里可能带有环境细节，不提交。
 test_snapshots/
 
+# cargo-fuzz 的崩溃样本和构建目录。语料可以留下。
+fuzz/artifacts/
+fuzz/target/
+
 # 编辑器与系统
 .DS_Store
 *.log

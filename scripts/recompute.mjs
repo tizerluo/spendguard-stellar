@@ -26,7 +26,8 @@ async function startLedger(guard, hintedHash) {
     if (tx.ledger) return Math.max(1, tx.ledger - 20);
   }
   const latest = await guard.server.getLatestLedger();
-  return Math.max(1, latest.sequence - 20_000);
+  // 超过大约 5000 个账本时，测试网 getEvents 会返回空列表。
+  return Math.max(1, latest.sequence - 1_000);
 }
 
 async function main() {

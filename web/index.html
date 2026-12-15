@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SpendGuard</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">Stellar testnet · 演示代币 SGD</p>
+        <h1>SpendGuard</h1>
+        <p class="lead">
+          代理只能在当日预算和商户白名单里支付。拒绝也会留下一笔已入账的交易，但代币不转出。
+        </p>
+      </header>
+
+      <p id="banner" class="banner" hidden></p>
+      <p id="notice" class="notice" role="status"></p>
+
+      <section class="stats">
+        <article>
+          <h2>代理预算</h2>
+          <p class="figure" id="remaining">—</p>
+          <p class="meta" id="spent">已花 — · 上限 —</p>
+        </article>
+        <article>
+          <h2>白名单</h2>
+          <p class="figure small" id="allowlist">—</p>
+          <ul class="meta" id="allowlist-detail"></ul>
+        </article>
+        <article>
+          <h2>余额</h2>
+          <ul class="balances" id="balances">
+            <li>账户 —</li>
+          </ul>
+        </article>
+      </section>
+
+      <section>
+        <h2>三笔支付</h2>
+        <div class="actions">
+          <button type="button" data-scene="s1" disabled>支付给商户 A，0.4</button>
+          <button type="button" data-scene="s2" disabled>再支付给商户 A，0.7</button>
+          <button type="button" data-scene="s3" disabled>支付给商户 B，0.1</button>
+        </div>
+        <p class="hint">前一笔入账之前，按钮不能再点。</p>
+      </section>
+
+      <section>
+        <h2>交易</h2>
+        <ol id="txs"><li class="empty">还没有点击。</li></ol>
+      </section>
+
+      <section>
+        <h2>重算</h2>
+        <p id="recompute" class="verdict neutral">还没有核对</p>
+        <p class="meta">链头前 8 字节 <code id="head-preview">—</code></p>
+        <p class="meta">完整链头 <code id="head-full">—</code></p>
+        <p class="meta" id="recompute-detail"></p>
+      </section>
+
+      <section class="secondary">
+        <h2>所有者</h2>
+        <p class="hint">收回不占用代理预算。演示的三分钟里先不点它。</p>
+        <button type="button" id="recover" data-scene="recover" disabled>所有者收回 0.1 到商户 B</button>
+      </section>
+
+      <p class="skip">
+        x402 / MPP 这一轮跳过。页面没有这条轨道，也没有用它付过款。
+      </p>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

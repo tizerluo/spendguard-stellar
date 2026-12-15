@@ -138,6 +138,7 @@ fn agent_can_authorize_attempt_but_not_recover() {
     assert_eq!(account.agent(), fix.agent);
     let attempt = Vec::from_array(&fix.env, [call_context(&fix.env, &fix.account, "attempt")]);
     check_auth(&fix, &fix.agent_sk, attempt).unwrap();
+    account_client(&fix).allow_merchant(&fix.merchant_a);
 
     let recover = Vec::from_array(&fix.env, [call_context(&fix.env, &fix.account, "recover")]);
     assert_eq!(
@@ -169,6 +170,13 @@ fn agent_can_authorize_attempt_but_not_recover() {
         check_auth(&fix, &fix.agent_sk, revoke).unwrap_err().unwrap(),
         SpendGuardError::WrongSigner
     );
+
+    // 授权被拒绝时，预算、白名单和审计序号都停在原处。
+    let policy = spendguard_policy::SpendGuardPolicyClient::new(&fix.env, &fix.policy);
+    assert_eq!(policy.get_config(&fix.account).daily_limit, LIMIT);
+    assert!(policy.is_merchant_allowed(&fix.account, &fix.merchant_a));
+    assert!(!policy.is_merchant_allowed(&fix.account, &fix.merchant_b));
+    assert_eq!(policy.audit_head(&fix.account).seq, 0);
 }
 
 #[test]
@@ -178,6 +186,36 @@ fn owner_can_authorize_recover_and_attempt() {
     check_auth(&fix, &fix.owner_sk, recover).unwrap();
     let attempt = Vec::from_array(&fix.env, [call_context(&fix.env, &fix.account, "attempt")]);
     check_auth(&fix, &fix.owner_sk, attempt).unwrap();
+    let budget = Vec::from_array(
+        &fix.env,
+        [call_context(&fix.env, &fix.account, "set_daily_budget")],
+    );
+    check_auth(&fix, &fix.owner_sk, budget).unwrap();
+    let allow = Vec::from_array(
+        &fix.env,
+        [call_context(&fix.env, &fix.account, "allow_merchant")],
+    );
+    check_auth(&fix, &fix.owner_sk, allow).unwrap();
+    let revoke = Vec::from_array(
+        &fix.env,
+        [call_context(&fix.env, &fix.account, "revoke_merchant")],
+    );
+    check_auth(&fix, &fix.owner_sk, revoke).unwrap();
+}
+
+#[test]
+fn owner_changes_budget_and_allowlist() {
+    let fix = setup();
+    let account = account_client(&fix);
+    let policy = spendguard_policy::SpendGuardPolicyClient::new(&fix.env, &fix.policy);
+    account.set_daily_budget(&9_000_000);
+    assert_eq!(policy.get_config(&fix.account).daily_limit, 9_000_000);
+    assert_eq!(policy.get_config(&fix.account).spent, 0);
+    account.allow_merchant(&fix.merchant_b);
+    assert!(policy.is_merchant_allowed(&fix.account, &fix.merchant_b));
+    account.revoke_merchant(&fix.merchant_b);
+    assert!(!policy.is_merchant_allowed(&fix.account, &fix.merchant_b));
+    assert_eq!(policy.audit_head(&fix.account).seq, 0);
 }
 
 #[test]
@@ -353,9 +391,13 @@ fn reentered_attempt_rolls_back() {
     // 协议 30 的合约默认禁止被别的合约重入。主机在进入内层 attempt 之前就拒绝，
     // 所以这里看不到我们自己的 Reentered(11)。整笔必须回滚。
     assert!(result.is_err(), "重入的转账不应该成功: {result:?}");
-    let head = spendguard_policy::SpendGuardPolicyClient::new(&env, &policy).audit_head(&account);
+    let policy_client = spendguard_policy::SpendGuardPolicyClient::new(&env, &policy);
+    let head = policy_client.audit_head(&account);
+    let config = policy_client.get_config(&account);
     assert_eq!(head.seq, 0);
     assert_eq!(head.head, BytesN::from_array(&env, &[0_u8; 32]));
+    assert_eq!(config.spent, 0);
+    assert_eq!(config.daily_limit, LIMIT);
     let _ = evil;
 }
 

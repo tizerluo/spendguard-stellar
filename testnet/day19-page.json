@@ -1,0 +1,59 @@
+{
+  "network": "testnet",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "token": "CCGORJI3CGKTK6JYHLANKBZP5TEL7V44UF47IURLR733YH7N3XN6OA6R",
+  "policy": "CBDHXOJQJUGZDZR77P5LUMO3ZWRNMAWBGM2LPPMCEE7SXPWFGQOJP34G",
+  "account": "CB65JYJJAF5VZ35CK7CKZM5R4ZVUCU5TFFC7YNSODLYPXDV65633JPGO",
+  "merchantA": "GBUBZ4LFBJCTTCJSXXMAOOO4OD5JDA6VVI5VWWQS2TCPXNNFWJFOCS2H",
+  "merchantB": "GBO4K5XPT4FBXS47MQPBKZQAHHJGYG26QFBLPIPN2N5VUA4JDJYYCKFW",
+  "note": "页面按钮提交的 S1、S2、S3。之后为了核对空白名单，所有者移出了商户 A，又点了一次 0.4。x402 / MPP 跳过。",
+  "recomputeAfterThree": "pass",
+  "auditHeadAfterThree": "23fddaf4134de1d2456174980b95328039cdadc7d3cfa7ba27ef041daef6d09e",
+  "auditHeadAfterEmptyDeny": "8d53f95d0802587b8412f3d9a7134a76ea332a3957968d22a36e2ed808726ae8",
+  "transactions": {
+    "uploadToken": "51f6f011e375772f2aa190a7d7b759418dc6bc540a3a7bb77feee7c61de103ba",
+    "uploadPolicy": "1edd6a68a93c83d9c8068db8b3c9b66b5a05a776510d6d2287e90393b9c5e323",
+    "uploadAccount": "7110cb678d490b2c85f2e943547a38e77f69c74ee2094fce98c5581bad0d6eb3",
+    "deployToken": "a8885ff2a4797b56b2bbc762a75debc3ffe568ee060bc658e72f59dd83485003",
+    "deployPolicy": "82768abee8c5c1009766b4bb08c98816458f325df80548fac1571d02db7f777b",
+    "deployAccount": "90ae97a58c40309bb89fb3dce5a8785d7dac9e83a96a78a7ab626be72a834d14",
+    "mint": "f37000dfe942fb78c1964246e0eec8b835ff9b89547c76ef41aba02abc34a563",
+    "allowMerchantA": "0aa597e7e03d3e50eeb670e74a0d7593596b7762fb6b3af2daddeb1be0521039",
+    "s1Allow": "1db40da6adec253036e98666540ee7c9bc18cafb279102d694cf5f25d34c25fc",
+    "s2DenyReason5": "bbe81c734ab7a6fe96f1992ee2e324faf65418f8748a3d76fd157533b4184e47",
+    "s3DenyReason4": "1473ba14d144da8062ba1df686085bcf303b465ba34d8946bdc9d7f680c4e5e8",
+    "revokeMerchantA": "4b1fd7de1849b55cbe0266fbb79232688a540751e4ee780921696183dec442d4",
+    "emptyAllowlistDeny": "3609cddf84260e3a2f26a7fa9e59f80a9ae3ccae2033a11cc28e28eb03f16f13",
+    "allowMerchantAAgain": "fb909d79aa39fdde9bf336bc446811b50386a33bcc5bb73be6e37e0b4cf7e19a"
+  },
+  "payments": [
+    {
+      "scene": "s1",
+      "label": "支付给商户 A，0.4",
+      "hash": "1db40da6adec253036e98666540ee7c9bc18cafb279102d694cf5f25d34c25fc",
+      "decision": 1,
+      "event": { "decision": 1, "reason": 0, "seq": 1, "spentAfter": "4000000", "amount": "4000000" }
+    },
+    {
+      "scene": "s2",
+      "label": "再支付给商户 A，0.7",
+      "hash": "bbe81c734ab7a6fe96f1992ee2e324faf65418f8748a3d76fd157533b4184e47",
+      "decision": 2,
+      "event": { "decision": 2, "reason": 5, "seq": 2, "spentAfter": "4000000", "amount": "7000000" }
+    },
+    {
+      "scene": "s3",
+      "label": "支付给商户 B，0.1",
+      "hash": "1473ba14d144da8062ba1df686085bcf303b465ba34d8946bdc9d7f680c4e5e8",
+      "decision": 2,
+      "event": { "decision": 2, "reason": 4, "seq": 3, "spentAfter": "4000000", "amount": "1000000" }
+    },
+    {
+      "scene": "s1",
+      "label": "空白名单后再支付给商户 A，0.4",
+      "hash": "3609cddf84260e3a2f26a7fa9e59f80a9ae3ccae2033a11cc28e28eb03f16f13",
+      "decision": 2,
+      "event": { "decision": 2, "reason": 4, "seq": 4, "spentAfter": "4000000", "amount": "4000000" }
+    }
+  ]
+}

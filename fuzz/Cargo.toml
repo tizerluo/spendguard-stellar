@@ -1,0 +1,24 @@
+[package]
+name = "spendguard-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+arbitrary = { version = "1", features = ["derive"] }
+soroban-sdk = { version = "=30.0.0", features = ["testutils"] }
+spendguard-account = { path = "../contracts/account" }
+spendguard-policy = { path = "../contracts/policy" }
+spendguard-token = { path = "../contracts/token" }
+spendguard-common = { path = "../contracts/common" }
+
+[[bin]]
+name = "spendguard_attempt"
+path = "fuzz_targets/spendguard_attempt.rs"
+test = false
+doc = false
+bench = false

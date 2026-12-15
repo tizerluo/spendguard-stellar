@@ -1,7 +1,7 @@
 // 测试网演示。只连 Stellar 测试网，不打印密钥，不部署主网。
-// 网页是后面的步骤。这条命令负责编译、部署，并提交 Allow 与拒绝交易。
+// 默认从空的 .env 生成密钥、部署、打开页面。三笔支付留给页面上的按钮。
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -24,10 +24,12 @@ import {
   S3_AMOUNT,
   SpendGuard,
 } from "../client/spendguard.mjs";
+import { assertTestnet } from "./network.mjs";
+import { startServer } from "./server.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const rpcUrl =
-  process.env.STELLAR_RPC_URL || "https://soroban-testnet.stellar.org";
+const DEFAULT_RPC = "https://soroban-testnet.stellar.org";
+let rpcUrl = DEFAULT_RPC;
 const network = Networks.TESTNET;
 
 const localCli = join(homedir(), ".local", "bin");
@@ -42,11 +44,6 @@ function requireToolchain() {
     console.error(`需要 Node.js 22.20 或更新，当前是 ${process.version}`);
     process.exit(1);
   }
-  const asked = process.env.STELLAR_NETWORK;
-  if (asked && asked !== "testnet") {
-    console.error(`STELLAR_NETWORK 必须是 testnet，当前是 ${asked}`);
-    process.exit(1);
-  }
   let cli = "";
   try {
     cli = execFileSync("stellar", ["version"], { encoding: "utf8" });
@@ -59,7 +56,17 @@ function requireToolchain() {
     process.exit(1);
   }
   console.log(`Node ${process.version}，Stellar CLI ${cli.trim()}`);
-  console.log(`网络 testnet，RPC ${rpcUrl}`);
+}
+
+function openPage(url) {
+  const command = process.platform === "darwin" ? "open" : "xdg-open";
+  try {
+    const child = spawn(command, [url], { detached: true, stdio: "ignore" });
+    child.on("error", () => {});
+    child.unref();
+  } catch {
+    // 没有图形界面时，地址仍然打印在下面。
+  }
 }
 
 function loadEnv(path) {
@@ -219,19 +226,33 @@ async function deploy(wasmHash, args, fee) {
 
 async function main() {
   requireToolchain();
-  const envPath = join(root, ".env");
-  const env = ensureKeys(envPath, loadEnv(envPath));
+  const envPath = process.env.SPENDGUARD_ENV || join(root, ".env");
+  const fileEnv = loadEnv(envPath);
+  const networkName = process.env.STELLAR_NETWORK || fileEnv.STELLAR_NETWORK || "testnet";
+  const rpcCandidate = process.env.STELLAR_RPC_URL || fileEnv.STELLAR_RPC_URL || DEFAULT_RPC;
+  const refused = assertTestnet({ networkName, rpcUrl: rpcCandidate });
+  if (refused) {
+    console.error(refused);
+    process.exit(1);
+  }
+  rpcUrl = rpcCandidate;
+  console.log(`网络 testnet，RPC ${rpcUrl}`);
+  const env = ensureKeys(envPath, fileEnv);
   const fee = Keypair.fromSecret(env.FEE_SECRET);
   const owner = Keypair.fromSecret(env.OWNER_SECRET);
   const agent = Keypair.fromSecret(env.AGENT_SECRET);
   const server = new Server(rpcUrl);
 
   await fundFeeAccount(server, fee.publicKey());
-  const resume =
-    process.argv.includes("--resume") &&
-    env.TOKEN_CONTRACT_ID &&
-    env.POLICY_CONTRACT_ID &&
-    env.ACCOUNT_CONTRACT_ID;
+  const resume = process.argv.includes("--resume") || process.argv.includes("--page");
+  const submit = process.argv.includes("--submit");
+  if (
+    resume &&
+    !(env.TOKEN_CONTRACT_ID && env.POLICY_CONTRACT_ID && env.ACCOUNT_CONTRACT_ID)
+  ) {
+    console.error("沿用已部署合约需要 .env 里已有三个合约号。");
+    process.exit(1);
+  }
 
   let token;
   let policy;
@@ -321,13 +342,6 @@ async function main() {
     accountId: account.contractId,
   });
 
-  if (resume) {
-    const latest = await guard.server.getLatestLedger();
-    const chain = await guard.recompute(Math.max(1, latest.sequence - 20_000));
-    console.log(`沿用账户的链重算通过，序号 ${chain.stored.seq}，链头 ${chain.head}`);
-    return;
-  }
-
   const existing = BigInt(await guard.balanceOf(account.contractId));
   let minted = { hash: "" };
   if (existing === 0n) {
@@ -338,9 +352,55 @@ async function main() {
     console.log(`账户已有余额 ${existing}，跳过铸造`);
   }
 
-  console.log("所有者把商户 A 加入白名单");
-  const allowed = await guard.allowMerchant(env.MERCHANT_A);
-  console.log(`白名单 ${allowed.hash}`);
+  const policyClient = await guard.contract(policy.contractId);
+  const already = (
+    await policyClient.is_merchant_allowed({
+      smart_account: account.contractId,
+      merchant: env.MERCHANT_A,
+    })
+  ).result;
+  let allowed = { hash: "" };
+  if (already) {
+    console.log("商户 A 已在白名单");
+  } else {
+    console.log("所有者把商户 A 加入白名单");
+    allowed = await guard.allowMerchant(env.MERCHANT_A);
+    console.log(`白名单 ${allowed.hash}`);
+  }
+
+  if (!submit) {
+    const snap = await guard.snapshot([
+      { id: "A", label: "商户 A", address: env.MERCHANT_A },
+      { id: "B", label: "商户 B", address: env.MERCHANT_B },
+    ]);
+    console.log(
+      `打开页面前：已花 ${snap.spent}，剩余 ${snap.remaining}，链序号 ${snap.auditSeq}`,
+    );
+    const url = "http://localhost:5173";
+    await startServer({
+      guard,
+      merchants: { A: env.MERCHANT_A, B: env.MERCHANT_B },
+      port: 5173,
+      recordPath: join(root, "testnet", "day19-page.json"),
+      meta: {
+        network: "testnet",
+        rpc: rpcUrl,
+        token: token.contractId,
+        policy: policy.contractId,
+        account: account.contractId,
+        merchantA: env.MERCHANT_A,
+        merchantB: env.MERCHANT_B,
+        deployAccount: account.txHash,
+        mint: minted.hash,
+        allowMerchantA: allowed.hash,
+        note: "S1、S2、S3 由页面按钮提交。x402 / MPP 跳过。",
+      },
+    });
+    openPage(url);
+    console.log(`演示页面 ${url}`);
+    console.log("三个按钮还没点。这个进程留着，页面才会继续可用。");
+    return;
+  }
 
   // 同一组数字：S1 允许，S2 超预算，S3 不在白名单。代理密钥签名。
   const s1 = await guard.attempt(env.MERCHANT_A, S1_AMOUNT);
@@ -420,7 +480,7 @@ async function main() {
 
   const outDir = join(root, "testnet");
   mkdirSync(outDir, { recursive: true });
-  const outPath = join(outDir, "day18-results.json");
+  const outPath = join(outDir, "scripted-results.json");
   writeFileSync(outPath, `${JSON.stringify(results, null, 2)}\n`);
   console.log(`结果写在 ${outPath}`);
   console.log(`余额 账户 ${accountBalance} 商户A ${merchantBalance} 链序号 ${results.auditSeq}`);
