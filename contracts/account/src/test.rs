@@ -283,8 +283,19 @@ fn s1_s2_s3_balances_and_reasons() {
     assert_eq!(bodies[1].spent_after, 4_000_000);
     assert_eq!(bodies[2].reason, REASON_MERCHANT_NOT_ALLOWLISTED);
     assert_eq!(bodies[2].spent_after, 4_000_000);
+    assert_eq!(bodies[0].reason, 0);
+    assert_eq!(bodies[0].seq, 1);
+    assert_eq!(
+        bodies[0].prev_hash,
+        BytesN::from_array(&fix.env, &[0_u8; 32])
+    );
     assert_eq!(bodies[1].prev_hash, recompute(&fix.env, &bodies[0]));
     assert_eq!(bodies[2].prev_hash, recompute(&fix.env, &bodies[1]));
+    let policy = spendguard_policy::SpendGuardPolicyClient::new(&fix.env, &fix.policy);
+    let head = policy.audit_head(&fix.account);
+    assert_eq!(head.seq, 3);
+    assert_eq!(head.head, recompute(&fix.env, &bodies[2]));
+    assert_eq!(policy.get_config(&fix.account).spent, 4_000_000);
 }
 
 fn recompute(env: &Env, body: &AuditBody) -> BytesN<32> {

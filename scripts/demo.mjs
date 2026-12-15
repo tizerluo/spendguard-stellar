@@ -13,20 +13,22 @@ import {
   Networks,
   Operation,
   TransactionBuilder,
-  authorizeEntry,
-  nativeToScVal,
-  scValToNative,
-  xdr,
 } from "@stellar/stellar-sdk";
 import { Client } from "@stellar/stellar-sdk/contract";
 import { Api, Server, assembleTransaction } from "@stellar/stellar-sdk/rpc";
+import {
+  DAILY_LIMIT,
+  MINT_AMOUNT,
+  S1_AMOUNT,
+  S2_AMOUNT,
+  S3_AMOUNT,
+  SpendGuard,
+} from "../client/spendguard.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const rpcUrl =
   process.env.STELLAR_RPC_URL || "https://soroban-testnet.stellar.org";
 const network = Networks.TESTNET;
-const dailyLimit = 10_000_000n;
-const mintAmount = 50_000_000n;
 
 const localCli = join(homedir(), ".local", "bin");
 if (existsSync(join(localCli, "stellar"))) {
@@ -111,55 +113,6 @@ function writeEnv(path, env) {
     "",
   ];
   writeFileSync(path, lines.join("\n"));
-}
-
-function signerSigVec(keypair, payload) {
-  // 合约的 SignerSig 是一张图：public_key 在前，signature 在后。
-  return xdr.ScVal.scvVec([
-    nativeToScVal(
-      {
-        public_key: keypair.rawPublicKey(),
-        signature: keypair.sign(payload),
-      },
-      {
-        type: {
-          public_key: ["symbol", null],
-          signature: ["symbol", null],
-        },
-      },
-    ),
-  ]);
-}
-
-async function signAs(tx, contractId, keypair) {
-  // 签的是模拟给出的载荷。不自己拼协议预映像。
-  await tx.signAuthEntries({
-    address: contractId,
-    authorizeEntry: (entry, _ignored, validUntil, passphrase) =>
-      authorizeEntry(
-        entry,
-        (_preimage, payload) => ({
-          signatureScVal: signerSigVec(keypair, payload),
-        }),
-        validUntil,
-        passphrase,
-      ),
-  });
-  // 第一次模拟还没执行验签，指令预算不够。签完用 enforce 再模拟一次。
-  const signed = assembleTransaction(tx.built, tx.simulation).build();
-  const again = await tx.options.server.simulateTransaction(
-    signed,
-    undefined,
-    "enforce",
-    true,
-  );
-  if (Api.isSimulationError(again)) {
-    throw new Error(`签完再模拟失败: ${again.error}`);
-  }
-  delete tx.simulationResult;
-  delete tx.simulationTransactionData;
-  tx.simulation = again;
-  tx.built = assembleTransaction(signed, again).build();
 }
 
 async function fundFeeAccount(server, publicKey) {
@@ -264,61 +217,6 @@ async function deploy(wasmHash, args, fee) {
   };
 }
 
-function explainFailure(response) {
-  if (!response) return "没有拿到交易结果";
-  const lines = [`状态 ${response.status}`];
-  for (const diagnostic of response.diagnosticEventsXdr || []) {
-    const event = diagnostic.event;
-    const body = event?.body;
-    if (!body || body.type !== "v0") continue;
-    const topics = (body.v0.topics || []).map((topic) => {
-      try {
-        return JSON.stringify(scValToNative(topic));
-      } catch {
-        return topic.type;
-      }
-    });
-    let data = "";
-    try {
-      data = JSON.stringify(scValToNative(body.v0.data));
-    } catch {
-      data = body.v0.data?.type || "";
-    }
-    lines.push(`诊断 ${topics.join(" ")} ${data}`);
-  }
-  return lines.join("\n");
-}
-
-async function submit(tx, label) {
-  const sent = await tx.signAndSend();
-  const response = sent.getTransactionResponse;
-  if (!response || response.status !== Api.GetTransactionStatus.SUCCESS) {
-    throw new Error(`${label} 没有成功入账\n${explainFailure(response)}`);
-  }
-  console.log(`${label} ${response.txHash}`);
-  return { sent, response, hash: response.txHash };
-}
-
-function decisionFrom(response) {
-  const groups = response.events?.contractEventsXdr || [];
-  for (const group of groups) {
-    for (const event of group) {
-      const body = event.body;
-      if (!body || body.type !== "v0") continue;
-      const data = scValToNative(body.v0.data);
-      if (data && typeof data === "object" && "decision" in data) {
-        return {
-          decision: Number(data.decision),
-          reason: Number(data.reason),
-          seq: Number(data.seq),
-          spentAfter: `${data.spent_after}`,
-        };
-      }
-    }
-  }
-  return null;
-}
-
 async function main() {
   requireToolchain();
   const envPath = join(root, ".env");
@@ -395,7 +293,7 @@ async function main() {
         agent: agent.rawPublicKey(),
         token: token.contractId,
         policy: policy.contractId,
-        daily_limit: dailyLimit,
+        daily_limit: DAILY_LIMIT,
       },
       fee,
     );
@@ -413,64 +311,77 @@ async function main() {
   console.log(`策略 ${policy.contractId}`);
   console.log(`账户 ${account.contractId}`);
 
-  const tokenClient = await Client.from({
-    ...clientOptions(fee),
-    contractId: token.contractId,
-  });
-  const policyClient = await Client.from({
-    ...clientOptions(fee),
-    contractId: policy.contractId,
-  });
-  const accountClient = await Client.from({
-    ...clientOptions(fee),
-    contractId: account.contractId,
+  const guard = new SpendGuard({
+    rpcUrl,
+    fee,
+    owner,
+    agent,
+    tokenId: token.contractId,
+    policyId: policy.contractId,
+    accountId: account.contractId,
   });
 
-  const existingBalance = (
-    await tokenClient.balance({ id: account.contractId })
-  ).result;
+  if (resume) {
+    const latest = await guard.server.getLatestLedger();
+    const chain = await guard.recompute(Math.max(1, latest.sequence - 20_000));
+    console.log(`沿用账户的链重算通过，序号 ${chain.stored.seq}，链头 ${chain.head}`);
+    return;
+  }
+
+  const existing = BigInt(await guard.balanceOf(account.contractId));
   let minted = { hash: "" };
-  if (existingBalance === 0n || existingBalance === 0) {
+  if (existing === 0n) {
     console.log("铸造演示代币");
-    minted = await submit(
-      await tokenClient.mint({ to: account.contractId, amount: mintAmount }),
-      "铸造",
-    );
+    minted = await guard.mint(account.contractId, MINT_AMOUNT);
+    console.log(`铸造 ${minted.hash}`);
   } else {
-    console.log(`账户已有余额 ${existingBalance}，跳过铸造`);
+    console.log(`账户已有余额 ${existing}，跳过铸造`);
   }
 
   console.log("所有者把商户 A 加入白名单");
-  const allowTx = await accountClient.allow_merchant({
-    merchant: env.MERCHANT_A,
-  });
-  await signAs(allowTx, account.contractId, owner);
-  const allowed = await submit(allowTx, "白名单");
+  const allowed = await guard.allowMerchant(env.MERCHANT_A);
+  console.log(`白名单 ${allowed.hash}`);
 
-  async function attempt(merchant, amount, keypair, label) {
-    const tx = await accountClient.attempt({ merchant, amount });
-    await signAs(tx, account.contractId, keypair);
-    const done = await submit(tx, label);
-    return {
-      hash: done.hash,
-      decision: Number(done.sent.result),
-      event: decisionFrom(done.response),
-    };
+  // 同一组数字：S1 允许，S2 超预算，S3 不在白名单。代理密钥签名。
+  const s1 = await guard.attempt(env.MERCHANT_A, S1_AMOUNT);
+  console.log(`S1 允许 ${s1.hash} 资源费 ${s1.resourceFee}`);
+  const s2 = await guard.attempt(env.MERCHANT_A, S2_AMOUNT);
+  console.log(`S2 超预算 ${s2.hash}`);
+  const s3 = await guard.attempt(env.MERCHANT_B, S3_AMOUNT);
+  console.log(`S3 非白名单 ${s3.hash}`);
+
+  const chain = await guard.recompute(s1.ledger);
+  if (chain.rows.length < 3) {
+    throw new Error(`Decision 事件只有 ${chain.rows.length} 条`);
   }
+  const lastThree = chain.rows.slice(-3);
+  const expect = [
+    { decision: 1, reason: 0, spentAfter: "4000000" },
+    { decision: 2, reason: 5, spentAfter: "4000000" },
+    { decision: 2, reason: 4, spentAfter: "4000000" },
+  ];
+  lastThree.forEach((row, index) => {
+    const wanted = expect[index];
+    if (
+      row.decision !== wanted.decision ||
+      row.reason !== wanted.reason ||
+      row.spentAfter !== wanted.spentAfter
+    ) {
+      throw new Error(`第 ${index + 1} 条事件对不上 ${JSON.stringify(row)}`);
+    }
+  });
+  console.log(`S1-S3 重算通过。链头 ${chain.head}`);
 
-  // 12 月 16 日：限额内允许，以及非白名单拒绝。
-  // 超预算拒绝的合约路径已经在单测里，这里一并提交，方便核对。
-  const s1 = await attempt(env.MERCHANT_A, 4_000_000n, agent, "S1 允许");
-  const s2 = await attempt(env.MERCHANT_A, 7_000_000n, agent, "S2 超预算");
-  const s3 = await attempt(env.MERCHANT_B, 1_000_000n, agent, "S3 非白名单");
+  // 收回不占预算。同一天再付剩余的 0.6，应当允许。
+  const recovered = await guard.recover(env.MERCHANT_B, S3_AMOUNT);
+  console.log(`收回 ${recovered.hash}`);
+  const extra = await guard.attempt(env.MERCHANT_A, 6_000_000n);
+  console.log(`剩余额度允许 ${extra.hash}`);
+  const full = await guard.recompute(s1.ledger);
+  console.log(`含收回的链重算通过。序号 ${full.stored.seq} 链头 ${full.head}`);
 
-  const balanceTx = await tokenClient.balance({ id: account.contractId });
-  const merchantBalanceTx = await tokenClient.balance({ id: env.MERCHANT_A });
-  const headTx = await policyClient.audit_head({ smart_account: account.contractId });
-  const accountBalance = balanceTx.result.toString();
-  const merchantBalance = merchantBalanceTx.result.toString();
-  const head = headTx.result;
-
+  const accountBalance = await guard.balanceOf(account.contractId);
+  const merchantBalance = await guard.balanceOf(env.MERCHANT_A);
   const results = {
     network: "testnet",
     rpc: rpcUrl,
@@ -479,6 +390,7 @@ async function main() {
     account: account.contractId,
     merchantA: env.MERCHANT_A,
     merchantB: env.MERCHANT_B,
+    recompute: "pass",
     transactions: {
       uploadToken: uploads.uploadToken || "",
       uploadPolicy: uploads.uploadPolicy || "",
@@ -491,23 +403,27 @@ async function main() {
       s1Allow: s1.hash,
       s2DenyReason5: s2.hash,
       s3DenyReason4: s3.hash,
+      recover: recovered.hash,
+      remainingAllow: extra.hash,
     },
-    decisions: { s1, s2, s3 },
+    decisions: {
+      s1: { hash: s1.hash, decision: s1.decision, event: s1.event, resourceFee: s1.resourceFee },
+      s2: { hash: s2.hash, decision: s2.decision, event: s2.event },
+      s3: { hash: s3.hash, decision: s3.decision, event: s3.event },
+    },
+    chain: full.rows,
     accountBalance,
     merchantABalance: merchantBalance,
-    auditSeq: Number(head.seq),
-    auditHead: Buffer.from(head.head).toString("hex"),
+    auditSeq: full.stored.seq,
+    auditHead: full.head,
   };
 
   const outDir = join(root, "testnet");
   mkdirSync(outDir, { recursive: true });
-  const outPath = join(outDir, "day16-results.json");
+  const outPath = join(outDir, "day18-results.json");
   writeFileSync(outPath, `${JSON.stringify(results, null, 2)}\n`);
   console.log(`结果写在 ${outPath}`);
-  console.log(
-    `余额 账户 ${accountBalance} 商户A ${merchantBalance} 链序号 ${results.auditSeq}`,
-  );
-  console.log("网页还没接上。这条命令只完成链上部署和三笔支付。");
+  console.log(`余额 账户 ${accountBalance} 商户A ${merchantBalance} 链序号 ${results.auditSeq}`);
 }
 
 main().catch((error) => {

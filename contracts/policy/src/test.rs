@@ -270,6 +270,18 @@ fn overflow_is_rejected_before_adding() {
 }
 
 #[test]
+fn spec_clock_samples_cross_midnight_so_tests_use_day_start() {
+    // 测试计划把 1_700_000_000 和再加 86399 秒写成同一天。
+    // 日序号是时间戳整除 86400，这两个数已经跨过 UTC 午夜。
+    let first = 1_700_000_000_u64 / 86_400;
+    let plus = (1_700_000_000_u64 + 86_399) / 86_400;
+    assert_ne!(first, plus);
+    let start = 1_700_000_000_u64 / 86_400 * 86_400;
+    assert_eq!(start / 86_400, (start + 86_399) / 86_400);
+    assert_ne!(start / 86_400, (start + 86_400) / 86_400);
+}
+
+#[test]
 fn day_window_rolls_forward_only() {
     let fix = setup();
     let client = client(&fix);

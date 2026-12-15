@@ -38,7 +38,7 @@ SpendGuard 是 Stellar 测试网上的一个智能账户。用户把每日预算
 npm run demo
 ```
 
-这条命令会检查 Node 与 CLI 版本，拒绝非 `testnet`，在本地生成 gitignore 的 `.env`（不打印密钥），用 Friendbot 给费用账户打测试网 XLM，编译并部署演示代币、策略合约和智能账户，铸造代币，把商户 A 加入白名单，再提交三笔支付。网页 `http://localhost:5173` 还没接上，这条命令现在只完成链上部分。
+这条命令会检查 Node 与 CLI 版本，拒绝非 `testnet`，在本地生成 gitignore 的 `.env`（不打印密钥），用 Friendbot 给费用账户打测试网 XLM，编译并部署演示代币、策略合约和智能账户，铸造代币，把商户 A 加入白名单，再提交三笔支付。代理签名在 `client/spendguard.mjs`，用的是模拟给出的 ADDRESS_V2 载荷。提交之后脚本用 `getEvents` 把 Decision 哈希链重算到 `audit_head`。单独复核已部署账户可以运行 `npm run recompute`。网页 `http://localhost:5173` 还没接上。
 
 ### 环境变量
 
@@ -62,26 +62,23 @@ npm run demo
 
 ### 测试网合约与交易
 
-下面是 2026-12-15 在测试网提交并核对过的结果。RPC 为 `https://soroban-testnet.stellar.org`。原始记录在 `testnet/day16-results.json`。
+12 月 18 日门槛用一套新账户重跑了同一组数字。三笔都成功入账，`getEvents` 重算到的链头与 `audit_head` 一致。没有改走单合约回退。RPC 为 `https://soroban-testnet.stellar.org`。原始记录在 `testnet/day18-results.json`。
 
 | 项目 | 测试网标识 |
 | --- | --- |
-| 演示代币 | `CDJ4C24VZJP4W5FO3ZAFHIGFXWB4XL7WWC5IKLBHXNE3ZIEM7CTUJ4AG` |
-| 策略合约 | `CBUYDMRGIOUFHASWXEMDQSTZI64OPOBRME7X3BAE5VJTHALH6Q4GKBRH` |
-| 智能账户 | `CCV7GCRNKBW72FEWXGGEZARCB5JXTAU77L6J346DGLZSHZJ2LGPKXJRE` |
-| 上传代币 | `504c37a70ddfe9329ebb56650fd7754e0cba2df1d36440e092f1279d8e118736` |
-| 上传策略 | `6dcc5ba331d3f44e507b82d26337376d7101c8261b56778957840c8a3df4f8b4` |
-| 上传账户 | `55baf75b8dfb025a59f98ad5d2085ca3b07a88556ec63370de68ff1e05101b44` |
-| 部署代币 | `ffbc9284338ce8e3dc379fac52850df813b85608883b444bb1cf6199f1910a1c` |
-| 部署策略 | `d156b908f74615132a767913d96fbadb04bfe0ac0b39c3c4ee888a1d6df92e6b` |
-| 部署账户 | `f2f94457897352426118ba30cffd77ac2511c25e47c03986f9b3fd160032e8ed` |
-| 铸造 | `70b36766a15981ccebb84956337400f6390be439f4c6af21a854d37f76b41468` |
-| 加入商户 A | `cf6286e7a71be1779c3a9c016fe7f7515f1150449a6f9bce58432f19544a9f91` |
-| S1 限额内 0.4，Allow | `3e98a3d7ec9f57d07f9df7d0fe725577e7482695645a4944f3e20aa04c3dc142` |
-| S2 超预算 0.7，Deny reason 5 | `fb694fe81879a04cca2f19306d18bb46d3a9751f9c87e8888582de35ace36bb8` |
-| S3 非白名单 0.1，Deny reason 4 | `74276be0f6389b574d2fd4f6755fe0d376610f116a7e7b65d8586f65830465e0` |
+| 演示代币 | `CBL3NDYJTWH2ZI42VFVXERFI6MFRT2RXYB767BWICJ3XY7MTKLUSY4DQ` |
+| 策略合约 | `CC36YFJFLPTQJLZOCMYNYVXG6UMHCVXAEETN6WHH2URVLKWR5VKULRXC` |
+| 智能账户 | `CA6IJVXK6MXANYCF467UR3CGTWITVF3RB6PCMOFCZHDST7W7TXQO5MO2` |
+| 部署账户 | `2db369884ad6f2d0ab390ec8d20789aecb1612a024681d271932c2309139b457` |
+| S1 限额内 0.4，Allow | `78af81dabe30c214bb766020b3eec97adda972450eb649d774f83457e4c9e19c` |
+| S2 超预算 0.7，Deny reason 5 | `a5f4d74cd1676e35f87343f2fede5232f84098429d9cf4d80146473ae5bde09c` |
+| S3 非白名单 0.1，Deny reason 4 | `49e2aefa437826d3ace523564de500c43836bc5a4668e0c04d6bf4bcc76d3860` |
 
-三笔支付都成功入账。S1 的 `decision` 是 1，`reason` 是 0，账户余额从 `50000000` 降到 `46000000`，商户 A 收到 `4000000`。S2 的 `decision` 是 2，`reason` 是 5。S3 的 `decision` 是 2，`reason` 是 4。后两笔没有再转代币，`spent_after` 仍是 `4000000`。审计序号走到 3。
+S1 的 `decision` 是 1，`reason` 是 0，`spent_after` 是 `4000000`。S2 的 `decision` 是 2，`reason` 是 5。S3 的 `decision` 是 2，`reason` 是 4。后两笔没有转代币。三笔之后的链头是 `29e3b8fa43cf0b7a44c0db0ae036aee03d28ef7b71b0884294edee1981fc75da`。
+
+同一套账户接着做了两笔核对：所有者收回 `1000000` 到不在白名单的地址（`d8ab36ea546f9b9a83dcde5252756507b512dfca2f72b62fc47f30976652cdfa`），代理再付剩余的 `6000000`（`f1b03e7f32873ffe13ff9fac05d853ccd5bb90eefafd1551f174f8d20e62afb8`）。收回不增加 `spent`。含这两笔之后链序号是 5，重算仍然通过，链头是 `b898d091ceda8d27d5ddd076df7e8fe2ed3babc896cabf1197656c1c4918bb04`。
+
+更早一套账户的记录在 `testnet/day16-results.json`。那三笔的哈希是 S1 `3e98a3d7ec9f57d07f9df7d0fe725577e7482695645a4944f3e20aa04c3dc142`、S2 `fb694fe81879a04cca2f19306d18bb46d3a9751f9c87e8888582de35ace36bb8`、S3 `74276be0f6389b574d2fd4f6755fe0d376610f116a7e7b65d8586f65830465e0`。用 `getEvents` 重算后，链头仍是 `d56a3e0e62f286b7fdbd5008809d4325560635de7ebfec3beccb77f5cd1419cb`。
 
 ### 安全边界
 
@@ -127,7 +124,7 @@ Then run this from the repository root:
 npm run demo
 ```
 
-The command checks the Node and CLI versions, refuses anything other than `testnet`, writes a gitignored `.env` locally without printing secrets, funds the fee account with Friendbot, builds and deploys the demo token, policy, and smart account, mints tokens, allowlists merchant A, and submits the three payments. The page at `http://localhost:5173` is not wired up yet. This command currently does the on-chain part.
+The command checks the Node and CLI versions, refuses anything other than `testnet`, writes a gitignored `.env` locally without printing secrets, funds the fee account with Friendbot, builds and deploys the demo token, policy, and smart account, mints tokens, allowlists merchant A, and submits the three payments. Agent signatures live in `client/spendguard.mjs` and use the simulated ADDRESS_V2 payload. After submission the script recomputes the Decision hash chain from `getEvents` up to `audit_head`. `npm run recompute` checks an account that is already deployed. The page at `http://localhost:5173` is not wired up yet.
 
 ### Environment variables
 
@@ -151,26 +148,23 @@ There is no mainnet variable. The script refuses to start unless `STELLAR_NETWOR
 
 ### Testnet contracts and transactions
 
-These were submitted and checked on testnet on 2026-12-15. The RPC is `https://soroban-testnet.stellar.org`. The raw record is `testnet/day16-results.json`.
+The 12-18 gate reran the same numbers on a fresh account. All three payments were included, and the `getEvents` recompute matched `audit_head`. The single-contract fallback was not used. The RPC is `https://soroban-testnet.stellar.org`. The raw record is `testnet/day18-results.json`.
 
 | Item | Testnet id |
 | --- | --- |
-| Demo token | `CDJ4C24VZJP4W5FO3ZAFHIGFXWB4XL7WWC5IKLBHXNE3ZIEM7CTUJ4AG` |
-| Policy contract | `CBUYDMRGIOUFHASWXEMDQSTZI64OPOBRME7X3BAE5VJTHALH6Q4GKBRH` |
-| Smart account | `CCV7GCRNKBW72FEWXGGEZARCB5JXTAU77L6J346DGLZSHZJ2LGPKXJRE` |
-| Upload token | `504c37a70ddfe9329ebb56650fd7754e0cba2df1d36440e092f1279d8e118736` |
-| Upload policy | `6dcc5ba331d3f44e507b82d26337376d7101c8261b56778957840c8a3df4f8b4` |
-| Upload account | `55baf75b8dfb025a59f98ad5d2085ca3b07a88556ec63370de68ff1e05101b44` |
-| Deploy token | `ffbc9284338ce8e3dc379fac52850df813b85608883b444bb1cf6199f1910a1c` |
-| Deploy policy | `d156b908f74615132a767913d96fbadb04bfe0ac0b39c3c4ee888a1d6df92e6b` |
-| Deploy account | `f2f94457897352426118ba30cffd77ac2511c25e47c03986f9b3fd160032e8ed` |
-| Mint | `70b36766a15981ccebb84956337400f6390be439f4c6af21a854d37f76b41468` |
-| Allowlist merchant A | `cf6286e7a71be1779c3a9c016fe7f7515f1150449a6f9bce58432f19544a9f91` |
-| S1 in-budget 0.4, Allow | `3e98a3d7ec9f57d07f9df7d0fe725577e7482695645a4944f3e20aa04c3dc142` |
-| S2 over budget 0.7, Deny reason 5 | `fb694fe81879a04cca2f19306d18bb46d3a9751f9c87e8888582de35ace36bb8` |
-| S3 non-allowlisted 0.1, Deny reason 4 | `74276be0f6389b574d2fd4f6755fe0d376610f116a7e7b65d8586f65830465e0` |
+| Demo token | `CBL3NDYJTWH2ZI42VFVXERFI6MFRT2RXYB767BWICJ3XY7MTKLUSY4DQ` |
+| Policy contract | `CC36YFJFLPTQJLZOCMYNYVXG6UMHCVXAEETN6WHH2URVLKWR5VKULRXC` |
+| Smart account | `CA6IJVXK6MXANYCF467UR3CGTWITVF3RB6PCMOFCZHDST7W7TXQO5MO2` |
+| Deploy account | `2db369884ad6f2d0ab390ec8d20789aecb1612a024681d271932c2309139b457` |
+| S1 in-budget 0.4, Allow | `78af81dabe30c214bb766020b3eec97adda972450eb649d774f83457e4c9e19c` |
+| S2 over budget 0.7, Deny reason 5 | `a5f4d74cd1676e35f87343f2fede5232f84098429d9cf4d80146473ae5bde09c` |
+| S3 non-allowlisted 0.1, Deny reason 4 | `49e2aefa437826d3ace523564de500c43836bc5a4668e0c04d6bf4bcc76d3860` |
 
-All three payments were included successfully. S1 has `decision` 1 and `reason` 0. The account balance moved from `50000000` to `46000000`, and merchant A received `4000000`. S2 has `decision` 2 and `reason` 5. S3 has `decision` 2 and `reason` 4. Those two did not move tokens, and `spent_after` stayed `4000000`. The audit sequence reached 3.
+S1 has `decision` 1, `reason` 0, and `spent_after` `4000000`. S2 has `decision` 2 and `reason` 5. S3 has `decision` 2 and `reason` 4. Those two did not move tokens. After the three payments the chain head is `29e3b8fa43cf0b7a44c0db0ae036aee03d28ef7b71b0884294edee1981fc75da`.
+
+The same account then recovered `1000000` to a non-allowlisted address (`d8ab36ea546f9b9a83dcde5252756507b512dfca2f72b62fc47f30976652cdfa`) and the agent paid the remaining `6000000` (`f1b03e7f32873ffe13ff9fac05d853ccd5bb90eefafd1551f174f8d20e62afb8`). Recovery did not increase `spent`. With those two included, the sequence is 5, the recompute still passes, and the head is `b898d091ceda8d27d5ddd076df7e8fe2ed3babc896cabf1197656c1c4918bb04`.
+
+An earlier account is recorded in `testnet/day16-results.json`. Its hashes are S1 `3e98a3d7ec9f57d07f9df7d0fe725577e7482695645a4944f3e20aa04c3dc142`, S2 `fb694fe81879a04cca2f19306d18bb46d3a9751f9c87e8888582de35ace36bb8`, and S3 `74276be0f6389b574d2fd4f6755fe0d376610f116a7e7b65d8586f65830465e0`. Recomputing those events still yields head `d56a3e0e62f286b7fdbd5008809d4325560635de7ebfec3beccb77f5cd1419cb`.
 
 ### Safety boundary
 

@@ -1,0 +1,117 @@
+{
+  "network": "testnet",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "token": "CBL3NDYJTWH2ZI42VFVXERFI6MFRT2RXYB767BWICJ3XY7MTKLUSY4DQ",
+  "policy": "CC36YFJFLPTQJLZOCMYNYVXG6UMHCVXAEETN6WHH2URVLKWR5VKULRXC",
+  "account": "CA6IJVXK6MXANYCF467UR3CGTWITVF3RB6PCMOFCZHDST7W7TXQO5MO2",
+  "merchantA": "GCKPKFRTA6LOKLDWWXV7QFVHBGOTBBM3UOLK7QBC65S6PKDJRMP2S7CA",
+  "merchantB": "GAUWEDC4RUPUY2TKJDGOQU4BXUJ7BFWFE776BEY5BE3EHSV2BGY4QG7G",
+  "recompute": "pass",
+  "transactions": {
+    "uploadToken": "acf44db6b1bb6e46954ff6d08e779170807d89b26fa2976e168a50be7f44de8f",
+    "uploadPolicy": "d34b0f07f93554d50aea01728dbb3ee8e1dafd5b110197e0a3aeae0b5f37512b",
+    "uploadAccount": "62d743e2f2958a982271cb25155e590b32f2770a0d8bc1baca0f0b414a22c14f",
+    "deployToken": "90752c91416fd4f2c8c0299296d966a44b1e4b43a9a0e91c6d9139f931733385",
+    "deployPolicy": "95e74df494fc4971eb560bf2fcb3edd44bb5051a7554759f6093965c5176b040",
+    "deployAccount": "2db369884ad6f2d0ab390ec8d20789aecb1612a024681d271932c2309139b457",
+    "mint": "c9c580f461fd90bad30bc49237cc654604f1240c8d0f375807d36e582600e2f1",
+    "allowMerchantA": "0a9d93a2b885d8177179aecf870e4407a9382ad018e4f5a1fe5bf3158cd53d4d",
+    "s1Allow": "78af81dabe30c214bb766020b3eec97adda972450eb649d774f83457e4c9e19c",
+    "s2DenyReason5": "a5f4d74cd1676e35f87343f2fede5232f84098429d9cf4d80146473ae5bde09c",
+    "s3DenyReason4": "49e2aefa437826d3ace523564de500c43836bc5a4668e0c04d6bf4bcc76d3860",
+    "recover": "d8ab36ea546f9b9a83dcde5252756507b512dfca2f72b62fc47f30976652cdfa",
+    "remainingAllow": "f1b03e7f32873ffe13ff9fac05d853ccd5bb90eefafd1551f174f8d20e62afb8"
+  },
+  "decisions": {
+    "s1": {
+      "hash": "78af81dabe30c214bb766020b3eec97adda972450eb649d774f83457e4c9e19c",
+      "decision": 1,
+      "event": {
+        "decision": 1,
+        "reason": 0,
+        "seq": 1,
+        "spentAfter": "4000000",
+        "amount": "4000000"
+      },
+      "resourceFee": "855490"
+    },
+    "s2": {
+      "hash": "a5f4d74cd1676e35f87343f2fede5232f84098429d9cf4d80146473ae5bde09c",
+      "decision": 2,
+      "event": {
+        "decision": 2,
+        "reason": 5,
+        "seq": 2,
+        "spentAfter": "4000000",
+        "amount": "7000000"
+      }
+    },
+    "s3": {
+      "hash": "49e2aefa437826d3ace523564de500c43836bc5a4668e0c04d6bf4bcc76d3860",
+      "decision": 2,
+      "event": {
+        "decision": 2,
+        "reason": 4,
+        "seq": 3,
+        "spentAfter": "4000000",
+        "amount": "1000000"
+      }
+    }
+  },
+  "chain": [
+    {
+      "seq": 1,
+      "decision": 1,
+      "reason": 0,
+      "amount": "4000000",
+      "spentAfter": "4000000",
+      "hash": "1c0b7838d02b016747f316766c2d5be2bd1584d31e4a4af677e5ab61bb92db4e",
+      "txHash": "78af81dabe30c214bb766020b3eec97adda972450eb649d774f83457e4c9e19c",
+      "ledger": 6257123
+    },
+    {
+      "seq": 2,
+      "decision": 2,
+      "reason": 5,
+      "amount": "7000000",
+      "spentAfter": "4000000",
+      "hash": "61b818885097306493bd081d0c5b315960220ee36b65a46d223e6517e669b6ee",
+      "txHash": "a5f4d74cd1676e35f87343f2fede5232f84098429d9cf4d80146473ae5bde09c",
+      "ledger": 6257124
+    },
+    {
+      "seq": 3,
+      "decision": 2,
+      "reason": 4,
+      "amount": "1000000",
+      "spentAfter": "4000000",
+      "hash": "29e3b8fa43cf0b7a44c0db0ae036aee03d28ef7b71b0884294edee1981fc75da",
+      "txHash": "49e2aefa437826d3ace523564de500c43836bc5a4668e0c04d6bf4bcc76d3860",
+      "ledger": 6257125
+    },
+    {
+      "seq": 4,
+      "decision": 3,
+      "reason": 0,
+      "amount": "1000000",
+      "spentAfter": "4000000",
+      "hash": "127e1b92f184315b1fdcdae831e0a2718fae5f06cd83c6173f053a54cfd676a8",
+      "txHash": "d8ab36ea546f9b9a83dcde5252756507b512dfca2f72b62fc47f30976652cdfa",
+      "ledger": 6257126
+    },
+    {
+      "seq": 5,
+      "decision": 1,
+      "reason": 0,
+      "amount": "6000000",
+      "spentAfter": "10000000",
+      "hash": "b898d091ceda8d27d5ddd076df7e8fe2ed3babc896cabf1197656c1c4918bb04",
+      "txHash": "f1b03e7f32873ffe13ff9fac05d853ccd5bb90eefafd1551f174f8d20e62afb8",
+      "ledger": 6257127
+    }
+  ],
+  "accountBalance": "39000000",
+  "merchantABalance": "10000000",
+  "auditSeq": 5,
+  "auditHead": "b898d091ceda8d27d5ddd076df7e8fe2ed3babc896cabf1197656c1c4918bb04"
+}
