@@ -14,15 +14,18 @@ import {
   scenesFromEvents,
 } from "./copy.mjs";
 
-test("S2 要等 S1 入账，S3 要等 S2 入账", () => {
+test("S2 要等 S1 入账，S3 要等 S2 入账，入账后锁住", () => {
   assert.equal(sceneUnlocked("s1", []), true);
   assert.equal(sceneUnlocked("s1", ["s1"]), false);
   assert.equal(sceneUnlocked("s2", []), false);
   assert.equal(sceneUnlocked("s3", ["s1"]), false);
   assert.equal(sceneUnlocked("s2", ["s1"]), true);
+  assert.equal(sceneUnlocked("s2", ["s1", "s2"]), false);
   assert.equal(sceneUnlocked("s3", ["s1", "s2"]), true);
+  assert.equal(sceneUnlocked("s3", ["s1", "s2", "s3"]), false);
   assert.equal(sceneUnlocked("recover", []), false);
   assert.equal(sceneUnlocked("recover", ["s1"]), true);
+  assert.equal(sceneUnlocked("recover", ["s1", "s2", "s3"]), true);
   assert.deepEqual(scenesFromEvents([{ decision: 1 }, { decision: 3 }, { decision: 2 }]), [
     "s1",
     "",

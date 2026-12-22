@@ -12,11 +12,50 @@ import { payWithAgent, readStatus, verifyChain } from "./tools.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const livePath = join(root, "testnet", "mcp-live.json");
 
+const COMMITTED = [
+  "agent-demo.json",
+  "mcp-demo.json",
+  "day19-page.json",
+  "day18-results.json",
+  "day16-results.json",
+  "rehearsal-page.json",
+];
+
 function assertLivePath(recordPath) {
   const normalized = String(recordPath || "").replaceAll("\\", "/");
-  if (normalized.endsWith("/mcp-demo.json") || normalized === "mcp-demo.json") {
-    throw new Error("不能写入已提交的 testnet/mcp-demo.json");
+  const name = normalized.split("/").pop();
+  if (COMMITTED.includes(name)) {
+    throw new Error(`不能写入已提交的 testnet/${name}`);
   }
+}
+
+function readJson(path) {
+  if (!existsSync(path)) return null;
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+/**
+ * 环境文件的顺序：显式指定，然后是当前的 .env.mcp，再然后是最新的代理演示环境。
+ * 不拿已提交的 testnet/agent-demo.json 去否定一份更新的本地环境。
+ */
+export function chooseEnvPath(rootDir, processEnv = process.env, exists = existsSync) {
+  if (processEnv.SPENDGUARD_ENV) return processEnv.SPENDGUARD_ENV;
+  const mcpEnv = join(rootDir, ".env.mcp");
+  if (exists(mcpEnv)) return mcpEnv;
+  return join(rootDir, ".env.agent-demo");
+}
+
+/**
+ * 部署交易哈希用来收窄重算窗口。
+ * 只采用账户号与当前环境相同的记录，优先 gitignore 的实时文件。
+ */
+export function hintForAccount(accountId, records) {
+  for (const record of records) {
+    if (!record || record.account !== accountId) continue;
+    const hint = record.transactions?.deployAccount || record.deployAccount || "";
+    if (hint) return hint;
+  }
+  return "";
 }
 
 async function ensureFeeAccount(server, publicKey) {
@@ -32,25 +71,22 @@ async function ensureFeeAccount(server, publicKey) {
 }
 
 async function main() {
-  const envPath = process.env.SPENDGUARD_ENV || join(root, ".env.agent-demo");
+  const envPath = chooseEnvPath(root);
   const fileEnv = loadEnvFile(envPath);
-  const priorPath = join(root, "testnet", "agent-demo.json");
-  const prior = existsSync(priorPath) ? JSON.parse(readFileSync(priorPath, "utf8")) : null;
-  if (prior) {
-    if (fileEnv.ACCOUNT_CONTRACT_ID && fileEnv.ACCOUNT_CONTRACT_ID !== prior.account) {
-      throw new Error("环境里的账户和 testnet/agent-demo.json 不一致");
-    }
-    fileEnv.TOKEN_CONTRACT_ID ||= prior.token;
-    fileEnv.POLICY_CONTRACT_ID ||= prior.policy;
-    fileEnv.ACCOUNT_CONTRACT_ID ||= prior.account;
-    fileEnv.MERCHANT_A ||= prior.merchantA;
-    fileEnv.MERCHANT_B ||= prior.merchantB;
-    fileEnv.HINT_TX ||= prior.transactions?.deployAccount || "";
-    fileEnv.STELLAR_NETWORK ||= prior.network || "testnet";
-    fileEnv.STELLAR_RPC_URL ||= prior.rpc;
-  }
+  const accountId = fileEnv.ACCOUNT_CONTRACT_ID || "";
+  // 实时文件在前。账户对不上的旧记录不会被拿来当这次的部署哈希。
+  const hint = fileEnv.HINT_TX || hintForAccount(accountId, [
+    readJson(join(root, "testnet", "agent-live.json")),
+    readJson(join(root, "testnet", "mcp-live.json")),
+    readJson(join(root, "testnet", "agent-demo.json")),
+  ]);
+  fileEnv.HINT_TX ||= hint;
+  fileEnv.STELLAR_NETWORK ||= "testnet";
   const { guard, merchants, hintTx } = guardFromAgentEnv(fileEnv);
   await ensureFeeAccount(guard.server, guard.agent.publicKey());
+
+  const before = await readStatus(guard, merchants);
+  console.log(`状态 今日已花 ${before.spentToday} 上限 ${before.dailyLimit} 链头 ${before.chainHead}`);
 
   const within = await payWithAgent(guard, {
     merchant: fileEnv.MERCHANT_A,

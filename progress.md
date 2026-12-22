@@ -217,3 +217,24 @@
 
 - 增加生成脚本，并在中文和英文说明里写上命令。测试确认写出的文件不含所有者密钥，且 `.env.mcp` 被 git 忽略。
 - 付款前先做上限和校验和。两种失败都有测试，并且不会调用 `attempt`。没有重新部署。
+
+## 2026-12-22 彩排修复
+
+### 我们实现了哪些功能？
+
+- README 的运行章节列出 `cargo test --workspace`、`npm run test:web`、`npm run test:agent`、`npm run test:mcp` 和 `npm run build:contracts`。
+- 增加 `npm run mcp:demo`，一次跑通状态、付款和重算。`mcp/record.mjs` 优先读当前的 `.env.mcp` 或最新代理演示环境，不再因为账户和已提交的 `testnet/agent-demo.json` 不同而失败。记录仍只写 gitignore 的 `testnet/mcp-live.json`。
+- `.gitleaks.toml` 改回 `[allowlist]`。gitleaks 8.21.2 和 8.30.1 都不再把公开测试网哈希报成泄漏。README 写明验证版本是 8.30.1。
+- S2 和 S3 入账后与 S1 一样锁住按钮。单测覆盖入账后不能再点。
+
+### 我们遇到了哪些错误？
+
+- 重新跑 `npm run agent-demo` 之后，`.env.agent-demo` 里是新账户，记录脚本却拿它和已提交的旧账户比较，直接失败。
+- 同时写 `[allowlist]` 和 `[[allowlists]]` 时，gitleaks 8.30.1 拒绝加载。只写新格式时，8.21.2 会把公开哈希报成 `generic-api-key`。
+- S2、S3 在入账后仍然可以再点。
+
+### 我们是如何解决这些错误的？
+
+- 记录脚本改跟当前环境，部署哈希只从账户相同的实时文件里取。已提交的记录文件仍然禁止写入。重新跑 `agent-demo`、`mcp:setup` 和 `mcp:demo` 后，新账户完成状态、限额内允许、超预算拒绝和重算。已提交的 `testnet/agent-demo.json` 与 `testnet/day19-page.json` 没有被改写。
+- 配置只保留 `[allowlist]`。两个版本扫描都是 0 泄露。
+- 场景一旦出现在已入账列表里，对应按钮就关闭。页面上 S1、S2、S3 入账后都不能再点，也没有多出交易。

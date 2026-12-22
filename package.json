@@ -13,10 +13,11 @@
     "recompute": "node scripts/recompute.mjs",
     "mcp": "node mcp/server.mjs",
     "mcp:setup": "node mcp/setup.mjs",
+    "mcp:demo": "node mcp/record.mjs",
     "build:contracts": "stellar contract build",
     "test:web": "node --test web/copy.test.mjs scripts/network.test.mjs scripts/server.test.mjs scripts/recompute.test.mjs",
     "test:agent": "node --test agent/merchant.test.mjs agent/pay.test.mjs",
-    "test:mcp": "node --test mcp/tools.test.mjs mcp/setup.test.mjs"
+    "test:mcp": "node --test mcp/tools.test.mjs mcp/setup.test.mjs mcp/record.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

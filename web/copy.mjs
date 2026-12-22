@@ -113,14 +113,16 @@ export const PAY_ORDER = ["s1", "s2", "s3"];
 
 /**
  * 已入账的场景名。收回不占 S1、S2、S3 的顺序。
- * S1 入账后就不能再点。收回要等 S1 入账。S2 等 S1，S3 等 S2。
+ * 每一笔入账后对应按钮锁住，不能再点。收回要等 S1 入账。S2 等 S1，S3 等 S2。
  */
 export function sceneUnlocked(scene, landed) {
   const done = new Set(Array.isArray(landed) ? landed : []);
   if (scene === "recover") return done.has("s1");
   const index = PAY_ORDER.indexOf(scene);
   if (index < 0) return false;
-  if (index === 0) return !done.has("s1");
+  // 已经入账的场景不再开放，避免重复提交同一笔。
+  if (done.has(scene)) return false;
+  if (index === 0) return true;
   return done.has(PAY_ORDER[index - 1]);
 }
 

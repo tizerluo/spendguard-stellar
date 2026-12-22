@@ -50,7 +50,7 @@ npm run demo
 
 这条命令会检查 Node 与 CLI 版本。`STELLAR_NETWORK` 或 RPC 只要不是测试网（包括只写在 `.env` 里的值），命令会拒绝启动，不会部署。它在本地生成 gitignore 的 `.env`（不打印密钥），用 Friendbot 给费用账户打测试网 XLM，编译并部署演示代币、策略合约和智能账户，铸造代币，把商户 A 加入白名单，然后打开 `http://localhost:5173`。
 
-页面上能看到当日预算、白名单、三个按钮、交易哈希、账户和商户余额，以及浏览器自己算出的重算结果。三个按钮按 S1、S2、S3 的顺序点：上一笔入账之前，下一笔不能点。脚本不会提前把这三笔付掉。当场记录写在 gitignore 的 `testnet/live-run.json`，不会改写已经提交的 `testnet/day16-results.json`、`testnet/day18-results.json` 或 `testnet/day19-page.json`。签名仍在 `client/spendguard.mjs`，用的是模拟给出的 ADDRESS_V2 载荷。浏览器拿不到密钥。单独复核已部署账户可以运行 `npm run recompute`。已经部署过、只想重新打开页面时，用 `npm run demo -- --page`。
+页面上能看到当日预算、白名单、三个按钮、交易哈希、账户和商户余额，以及浏览器自己算出的重算结果。三个按钮按 S1、S2、S3 的顺序点：上一笔入账之前，下一笔不能点。每一笔入账之后，对应按钮锁住，不能再点。脚本不会提前把这三笔付掉。当场记录写在 gitignore 的 `testnet/live-run.json`，不会改写已经提交的 `testnet/day16-results.json`、`testnet/day18-results.json` 或 `testnet/day19-page.json`。签名仍在 `client/spendguard.mjs`，用的是模拟给出的 ADDRESS_V2 载荷。浏览器拿不到密钥。单独复核已部署账户可以运行 `npm run recompute`。已经部署过、只想重新打开页面时，用 `npm run demo -- --page`。
 
 规则代理另有一条命令。它每次使用新的测试网费用账户，密钥写在 gitignore 的 `.env.agent-demo`，不改 `.env`：
 
@@ -61,6 +61,22 @@ npm run agent-demo
 这条命令部署合约，在本机启动模拟商户，让代理按顺序做三笔 `attempt`，再用同一笔 Allow 换第二份相同报价，然后重算哈希链。第二次报价在链下得到 402，不再提交新交易。终端打印每笔交易的 stellar.expert 测试网链接。当场记录写在 gitignore 的 `testnet/agent-live.json`。
 
 本地 API 商户是模拟：它跑在本机，不收真实资金，也不上主网。链上真实的是智能账户的 `attempt`（由代理密钥签名）、Decision 事件，以及仅在允许时发生的演示代币转账。超预算和名单外的请求会在链上留下拒绝事件，代币不转出，接口返回 402。代理不能绕过策略。商户只接受这个策略合约发出的、主题为 `spendguard_v1` 和 `decision`、并且账户与报价一致的 Decision。用过的交易哈希不能再换一份数据。演示里这个集合只放在内存中，进程退出后就清空。正式环境要把用过的哈希持久化。
+
+评委复跑单测和合约构建：
+
+```bash
+cargo test --workspace
+npm run test:web
+npm run test:agent
+npm run test:mcp
+npm run build:contracts
+```
+
+密钥扫描用 gitleaks。本次验证的版本是 **8.30.1**。配置使用 `[allowlist]`，gitleaks **8.21.2** 和 8.30.1 都不会把公开的测试网合约号和交易哈希报成 `generic-api-key`。`.env` 不在允许名单里。
+
+```bash
+gitleaks detect --config .gitleaks.toml
+```
 
 **x402 / MPP 这一轮跳过。** 没有探测 facilitator，没有发起 MPP charge，也没有用测试网 USDC 付过款。页面底部写了同一句话。不要把跳过读成已经完成。
 
@@ -157,6 +173,12 @@ day18 记录接着做了两笔核对：所有者收回 `1000000` 到不在白名
 ```bash
 npm run mcp:setup
 npm run mcp
+```
+
+要一次跑通三个工具，用演示命令。它先读 `spendguard_status`，再各做一笔限额内和超预算的 `spendguard_pay`，最后做 `spendguard_verify`。当场记录写在 gitignore 的 `testnet/mcp-live.json`，不会改写已提交的 `testnet/agent-demo.json`、`testnet/mcp-demo.json` 或 `testnet/day19-page.json`。重新跑过 `npm run agent-demo` 之后，它跟当前的 `.env.mcp` 或 `.env.agent-demo`，不会因为账户和已提交的旧记录不同而停下。
+
+```bash
+npm run mcp:demo
 ```
 
 `.env.mcp` 被 `.gitignore` 忽略，不会提交。进程只读 `SPENDGUARD_ENV`。没设置时读这个文件。所有者密钥和费用密钥即使写在同一个文件里也不会加载。报价号只出现在工具参数和返回值里，合约不保存它。金额必须是 1 到 10^15 的整数。商户地址要用 Stellar 的校验和。
@@ -265,7 +287,7 @@ npm run demo
 
 The command checks the Node and CLI versions. If `STELLAR_NETWORK` or the RPC is not testnet, including a value that exists only in `.env`, it refuses to start and does not deploy. It writes a gitignored `.env` locally without printing secrets, funds the fee account with Friendbot, builds and deploys the demo token, policy, and smart account, mints tokens, allowlists merchant A, and opens `http://localhost:5173`.
 
-The page shows the daily budget, the allowlist, three buttons, transaction hashes, account and merchant balances, and a recompute result the browser calculates itself. The three buttons follow S1, then S2, then S3: the next button stays disabled until the previous transaction is included. The script does not submit those payments first. The live record is the gitignored `testnet/live-run.json`. It does not rewrite the committed `testnet/day16-results.json`, `testnet/day18-results.json`, or `testnet/day19-page.json`. Signatures stay in `client/spendguard.mjs` and use the simulated ADDRESS_V2 payload. The browser never receives a secret. `npm run recompute` checks an account that is already deployed. `npm run demo -- --page` reopens the page without deploying again.
+The page shows the daily budget, the allowlist, three buttons, transaction hashes, account and merchant balances, and a recompute result the browser calculates itself. The three buttons follow S1, then S2, then S3: the next button stays disabled until the previous transaction is included. After a payment is included, that button locks and cannot be clicked again. The script does not submit those payments first. The live record is the gitignored `testnet/live-run.json`. It does not rewrite the committed `testnet/day16-results.json`, `testnet/day18-results.json`, or `testnet/day19-page.json`. Signatures stay in `client/spendguard.mjs` and use the simulated ADDRESS_V2 payload. The browser never receives a secret. `npm run recompute` checks an account that is already deployed. `npm run demo -- --page` reopens the page without deploying again.
 
 The rule-based agent has its own command. Each run uses a new testnet fee account. The keys go in the gitignored `.env.agent-demo` and do not change `.env`:
 
@@ -276,6 +298,22 @@ npm run agent-demo
 The command deploys the contracts, starts the local mock merchant, has the agent submit three `attempt` calls in order, then offers the same Allow hash for a second identical quote, and recomputes the hash chain. That second quote is refused off-chain with 402, and no new transaction is submitted. The terminal prints a stellar.expert testnet link for each transaction. The live record is the gitignored `testnet/agent-live.json`.
 
 The API merchant is a local mock. It does not take real funds and it is not on mainnet. What is real on-chain is the smart account `attempt` signed by the agent key, the Decision events, and the demo-token transfer that happens only when the payment is allowed. An over-budget or non-allowlisted request still leaves a deny event on-chain, moves no tokens, and the API returns 402. The agent cannot bypass the policy. The merchant accepts a Decision only when this policy contract emitted it, the topics are `spendguard_v1` and `decision`, and the account matches the quote. A transaction hash that already paid cannot buy the data again. The demo keeps that used-hash set in memory, so it is empty after the process exits. Production would persist it.
+
+Judges can rerun the unit tests and the contract build with:
+
+```bash
+cargo test --workspace
+npm run test:web
+npm run test:agent
+npm run test:mcp
+npm run build:contracts
+```
+
+Secret scanning uses gitleaks. The version used for this verification is **8.30.1**. The config uses `[allowlist]`, so both gitleaks **8.21.2** and 8.30.1 leave public testnet contract ids and transaction hashes unreported as `generic-api-key`. `.env` is not on the allowlist.
+
+```bash
+gitleaks detect --config .gitleaks.toml
+```
 
 **x402 / MPP is skipped this round.** There was no facilitator probe, no MPP charge, and no testnet USDC payment. The page says the same thing. Skipping it is not the same as finishing it.
 
@@ -372,6 +410,12 @@ Create `.env.mcp` first. The command copies `AGENT_SECRET`, the three contract i
 ```bash
 npm run mcp:setup
 npm run mcp
+```
+
+To exercise all three tools in one run, use the demo command. It reads `spendguard_status`, makes one in-budget and one over-budget `spendguard_pay`, then runs `spendguard_verify`. The live record is the gitignored `testnet/mcp-live.json`. It does not rewrite the committed `testnet/agent-demo.json`, `testnet/mcp-demo.json`, or `testnet/day19-page.json`. After a fresh `npm run agent-demo`, it follows the current `.env.mcp` or `.env.agent-demo` and does not stop just because the account differs from the old committed record.
+
+```bash
+npm run mcp:demo
 ```
 
 `.env.mcp` is listed in `.gitignore` and is not committed. The process reads `SPENDGUARD_ENV`, or this file when that variable is unset. An owner secret or a fee secret in the same file is not loaded. The quote id is only a tool argument and a return value. The contract does not store it. An amount must be an integer from 1 to 10^15. A merchant address must pass the Stellar checksum.
